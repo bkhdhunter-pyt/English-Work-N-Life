@@ -1,9 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {
@@ -12,6 +9,8 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // cmu-pronouncing-dictionary is large; keep it out of the server bundle
+  serverExternalPackages: ["cmu-pronouncing-dictionary"],
 };
 
 export default nextConfig;

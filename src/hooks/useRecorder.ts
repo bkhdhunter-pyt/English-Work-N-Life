@@ -1,0 +1,226 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useClientValue } from "./useStored";
+
+/* Web Speech API typings (not in lib.dom for all TS versions). */
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  0: { transcript: string };
+}
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function getRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+export const MAX_RECORD_SECONDS = 30;
+const SILENCE_STOP_MS = 1800;
+
+export interface RecordingResult {
+  blob: Blob | null;
+  transcript: string;
+}
+
+export interface RecorderOptions {
+  /** Stop automatically after this much silence once speech was heard. Default true. */
+  autoStop?: boolean;
+  lang?: string;
+}
+
+/** Records the microphone (for playback) and runs browser speech recognition (for scoring) in parallel. */
+export function useRecorder({ autoStop = true, lang = "en-US" }: RecorderOptions = {}) {
+  const media = useClientValue(
+    () => !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined",
+    true,
+  );
+  const speech = useClientValue(() => !!getRecognitionCtor(), true);
+  const supported = { media, speech };
+  const [recording, setRecording] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [interim, setInterim] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const mediaRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recogRef = useRef<SpeechRecognitionLike | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const finalRef = useRef("");
+  const interimRef = useRef("");
+  const tickRef = useRef<number | null>(null);
+  const silenceRef = useRef<number | null>(null);
+  const resolverRef = useRef<((r: RecordingResult) => void) | null>(null);
+  const pendingRef = useRef({ media: false, speech: false });
+  const blobRef = useRef<Blob | null>(null);
+  const stopRef = useRef<() => void>(() => {});
+  const sessionRef = useRef(0);
+
+  const settle = useCallback(() => {
+    if (pendingRef.current.media || pendingRef.current.speech) return;
+    const transcript = (finalRef.current + " " + interimRef.current).replace(/\s+/g, " ").trim();
+    resolverRef.current?.({ blob: blobRef.current, transcript });
+    resolverRef.current = null;
+  }, []);
+
+  const cleanupTimers = () => {
+    if (tickRef.current) window.clearInterval(tickRef.current);
+    if (silenceRef.current) window.clearTimeout(silenceRef.current);
+    tickRef.current = null;
+    silenceRef.current = null;
+  };
+
+  const stop = useCallback(() => {
+    cleanupTimers();
+    setRecording(false);
+    if (mediaRef.current && mediaRef.current.state !== "inactive") mediaRef.current.stop();
+    else pendingRef.current.media = false;
+    if (recogRef.current) {
+      try {
+        recogRef.current.stop();
+      } catch {
+        /* already stopped */
+      }
+      // Some browsers never fire onend after stop(); don't wait forever.
+      const session = sessionRef.current;
+      window.setTimeout(() => {
+        if (session === sessionRef.current && pendingRef.current.speech) {
+          pendingRef.current.speech = false;
+          settle();
+        }
+      }, 2500);
+    } else pendingRef.current.speech = false;
+    settle();
+  }, [settle]);
+  useEffect(() => {
+    stopRef.current = stop;
+  }, [stop]);
+
+  /** Starts recording; the promise resolves with the audio + transcript once recording stops. */
+  const start = useCallback(async (): Promise<RecordingResult> => {
+    setError(null);
+    setInterim("");
+    finalRef.current = "";
+    interimRef.current = "";
+    blobRef.current = null;
+    chunksRef.current = [];
+    pendingRef.current = { media: false, speech: false };
+    sessionRef.current += 1;
+
+    const result = new Promise<RecordingResult>((resolve) => (resolverRef.current = resolve));
+
+    try {
+      if (media) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        streamRef.current = stream;
+        const rec = new MediaRecorder(stream);
+        mediaRef.current = rec;
+        pendingRef.current.media = true;
+        rec.ondataavailable = (e) => e.data.size > 0 && chunksRef.current.push(e.data);
+        rec.onstop = () => {
+          blobRef.current = chunksRef.current.length ? new Blob(chunksRef.current, { type: rec.mimeType || "audio/webm" }) : null;
+          streamRef.current?.getTracks().forEach((t) => t.stop());
+          streamRef.current = null;
+          pendingRef.current.media = false;
+          settle();
+        };
+        rec.start();
+      }
+    } catch (e) {
+      const name = (e as DOMException)?.name;
+      setError(
+        name === "NotAllowedError"
+          ? "Trình duyệt chưa cho phép dùng micro. Bấm biểu tượng ổ khoá trên thanh địa chỉ để cho phép, rồi thử lại."
+          : name === "NotFoundError"
+            ? "Không tìm thấy micro trên máy."
+            : `Không mở được micro (${name ?? e}).`,
+      );
+      resolverRef.current?.({ blob: null, transcript: "" });
+      resolverRef.current = null;
+      return result;
+    }
+
+    const Ctor = getRecognitionCtor();
+    if (Ctor) {
+      const recog = new Ctor();
+      recogRef.current = recog;
+      recog.lang = lang;
+      recog.continuous = true;
+      recog.interimResults = true;
+      recog.maxAlternatives = 1;
+      pendingRef.current.speech = true;
+      recog.onresult = (e) => {
+        let interimText = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) finalRef.current += " " + r[0].transcript;
+          else interimText += " " + r[0].transcript;
+        }
+        interimRef.current = interimText;
+        setInterim((finalRef.current + " " + interimText).trim());
+        if (autoStop) {
+          if (silenceRef.current) window.clearTimeout(silenceRef.current);
+          silenceRef.current = window.setTimeout(() => stopRef.current(), SILENCE_STOP_MS);
+        }
+      };
+      recog.onerror = (e) => {
+        if (e.error === "not-allowed") setError("Trình duyệt chặn nhận dạng giọng nói. Hãy cho phép micro.");
+        else if (e.error === "network") setError("Nhận dạng giọng nói cần kết nối Internet.");
+      };
+      recog.onend = () => {
+        recogRef.current = null;
+        if (pendingRef.current.speech) {
+          pendingRef.current.speech = false;
+          // Recognition ended on its own (long silence): stop recording too.
+          if (mediaRef.current && mediaRef.current.state !== "inactive") stopRef.current();
+          settle();
+        }
+      };
+      try {
+        recog.start();
+      } catch {
+        pendingRef.current.speech = false;
+      }
+    }
+
+    setRecording(true);
+    setElapsed(0);
+    const t0 = Date.now();
+    tickRef.current = window.setInterval(() => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      setElapsed(s);
+      if (s >= MAX_RECORD_SECONDS) stopRef.current();
+    }, 250);
+
+    return result;
+  }, [autoStop, lang, settle, media]);
+
+  useEffect(
+    () => () => {
+      cleanupTimers();
+      recogRef.current?.abort();
+      if (mediaRef.current && mediaRef.current.state !== "inactive") mediaRef.current.stop();
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
+
+  return { supported, recording, elapsed, interim, error, start, stop };
+}

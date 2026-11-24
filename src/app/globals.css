@@ -1,26 +1,64 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ink: #0b1117;
+  --color-panel: #121a23;
+  --color-panel-2: #18222d;
+  --color-line: #233140;
+  --color-text: #e7edf3;
+  --color-muted: #8a9aab;
+  --color-brand: #2dd4bf;
+  --color-brand-strong: #14b8a6;
+  --color-sun: #fbbf24;
+  --color-good: #34d399;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+  --font-sans: var(--font-ui), "Segoe UI", system-ui, sans-serif;
+  --font-ipa: "Segoe UI", "Lucida Sans Unicode", "Arial Unicode MS", "Noto Sans", sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ink);
+  color: var(--color-text);
+}
+
+@utility card {
+  @apply rounded-2xl border border-line bg-panel;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-brand-strong text-ink hover:bg-brand;
+}
+@utility btn-ghost {
+  @apply btn border border-line bg-panel-2 text-text hover:border-brand/60 hover:text-brand;
+}
+@utility btn-icon {
+  @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-panel-2 text-text transition-colors hover:border-brand/60 hover:text-brand disabled:opacity-40;
+}
+@utility input {
+  @apply w-full rounded-xl border border-line bg-ink px-4 py-2.5 text-sm text-text outline-none placeholder:text-muted focus:border-brand;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-xs text-muted transition-colors;
+}
+@utility chip-on {
+  @apply border-brand bg-brand/15 text-brand;
+}
+@utility ipa {
+  font-family: var(--font-ipa);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a3a4b;
+  border-radius: 8px;
 }
