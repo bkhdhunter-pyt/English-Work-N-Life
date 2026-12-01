@@ -156,7 +156,7 @@ export default function SettingsPage() {
           <input
             ref={fileRef}
             type="file"
-            accept="application/json,.json"
+            accept=".json,application/json,application/octet-stream,text/plain"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
