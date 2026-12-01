@@ -19,6 +19,8 @@ interface ImportBody {
 
 const YT_MESSAGES: Record<string, string> = {
   VIDEO_UNAVAILABLE: "Video không xem được (riêng tư, bị chặn hoặc đã xoá).",
+  BLOCKED:
+    "YouTube đang chặn máy chủ này (thường gặp khi chạy trên Vercel/cloud), không phải do video. Hãy thêm bài ở bản chạy trên máy rồi chuyển sang bằng Cài đặt → Sao lưu / Khôi phục, hoặc dán phụ đề SRT/VTT.",
   NO_CAPTIONS: "Video này không có phụ đề tiếng Anh. Hãy dán phụ đề thủ công (SRT/VTT) ở tab bên cạnh.",
   FETCH_FAILED: "Không tải được dữ liệu từ YouTube. Kiểm tra mạng rồi thử lại, hoặc dán phụ đề thủ công.",
 };

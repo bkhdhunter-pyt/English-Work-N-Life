@@ -19,7 +19,7 @@ export interface VideoInfo {
 }
 
 export class YouTubeError extends Error {
-  constructor(public code: "VIDEO_UNAVAILABLE" | "NO_CAPTIONS" | "FETCH_FAILED", message?: string) {
+  constructor(public code: "VIDEO_UNAVAILABLE" | "BLOCKED" | "NO_CAPTIONS" | "FETCH_FAILED", message?: string) {
     super(message ?? code);
   }
 }
@@ -51,6 +51,9 @@ export async function fetchVideoInfo(videoId: string): Promise<VideoInfo> {
   const data = await res.json();
   const status = data?.playabilityStatus?.status;
   if (status && status !== "OK") {
+    const reason = String(data?.playabilityStatus?.reason ?? "");
+    // YouTube asks cloud/datacenter IPs (e.g. Vercel) to "sign in to confirm you're not a bot".
+    if (status === "LOGIN_REQUIRED" || /bot|sign in|confirm/i.test(reason)) throw new YouTubeError("BLOCKED", reason || status);
     throw new YouTubeError("VIDEO_UNAVAILABLE", data?.playabilityStatus?.reason ?? status);
   }
   const rawTracks: RawTrack[] = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
