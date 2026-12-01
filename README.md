@@ -14,6 +14,18 @@ npm run dev
 
 Mở địa chỉ mà lệnh in ra (thường là http://localhost:3000; nếu cổng 3000 đang bận thì Next.js tự dùng 3001).
 
+### Mở bằng biểu tượng (khỏi gõ lệnh)
+
+Chạy một lần để tạo biểu tượng **English, Work & Life** trên Desktop và Start Menu:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
+```
+
+Từ đó chỉ cần click đúp biểu tượng: app tự khởi động (cổng 3210) và mở trình duyệt tại http://localhost:3210.
+Một cửa sổ "English Work and Life" thu nhỏ dưới thanh tác vụ là server; đóng cửa sổ đó để tắt app.
+Nếu chuyển thư mục dự án sang chỗ khác, chạy lại lệnh trên.
+
 ### Bật các tính năng AI (Gemini, miễn phí)
 
 1. Vào https://aistudio.google.com/apikey, đăng nhập Google, bấm **Create API key**.

@@ -1,0 +1,30 @@
+﻿# Starts English, Work & Life on this computer (if not already running) and opens it in the browser.
+# Used by the desktop shortcut; see scripts/install-shortcut.ps1.
+
+$root = Split-Path -Parent $PSScriptRoot
+$port = 3210
+$url = "http://localhost:$port"
+
+function Test-AppUp {
+    $client = New-Object System.Net.Sockets.TcpClient
+    try { return $client.ConnectAsync("127.0.0.1", $port).Wait(500) -and $client.Connected }
+    catch { return $false }
+    finally { $client.Dispose() }
+}
+
+if (-not (Test-AppUp)) {
+    if (-not (Test-Path (Join-Path $root "node_modules"))) {
+        Start-Process cmd.exe -ArgumentList "/c title Cai dat English Work and Life && cd /d `"$root`" && npm install" -Wait
+    }
+    # A minimized console runs the server; closing that window stops the app.
+    Start-Process cmd.exe -WindowStyle Minimized -ArgumentList "/k title English Work and Life - dong cua so nay de tat app && cd /d `"$root`" && npm run dev -- -p $port"
+    for ($i = 0; $i -lt 90 -and -not (Test-AppUp); $i++) { Start-Sleep -Milliseconds 500 }
+    if (-not (Test-AppUp)) {
+        Add-Type -AssemblyName PresentationFramework
+        [System.Windows.MessageBox]::Show("App chưa khởi động được. Mở cửa sổ 'English Work and Life' trên thanh tác vụ để xem lỗi. Nếu đang có một 'npm run dev' khác chạy trong thư mục dự án, hãy tắt nó rồi mở lại.", "English, Work & Life") | Out-Null
+        exit 1
+    }
+    Start-Sleep -Seconds 1
+}
+
+Start-Process $url
