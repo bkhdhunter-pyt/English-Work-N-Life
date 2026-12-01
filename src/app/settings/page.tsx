@@ -13,6 +13,20 @@ const ENGINE_OPTIONS: { id: Engine; label: string; desc: string }[] = [
   { id: "cloud", label: "Cloud (Gemini)", desc: "Chỉ dùng Gemini qua Internet. Gói miễn phí có giới hạn lượt mỗi phút/ngày." },
 ];
 import { DEFAULT_VOICE, VOICE_KEY, pickVoice, speak, type VoicePrefs } from "@/lib/speech";
+import { kokoroVoiceFor, type TtsEngine } from "@/lib/tts-core";
+import { TTS_FALLBACK_EVENT } from "@/lib/tts";
+
+const TTS_OPTIONS: { id: TtsEngine; label: string }[] = [
+  { id: "auto", label: "Tự động" },
+  { id: "kokoro", label: "Kokoro (trên máy)" },
+  { id: "browser", label: "Giọng trình duyệt" },
+];
+const VOICE_GROUPS: [string, string][] = [
+  ["af_", "Mỹ · nữ"],
+  ["am_", "Mỹ · nam"],
+  ["bf_", "Anh · nữ"],
+  ["bm_", "Anh · nam"],
+];
 import { useClientValue, useStored } from "@/hooks/useStored";
 
 const subscribeVoices = (cb: () => void) => {
@@ -64,6 +78,22 @@ export default function SettingsPage() {
   }, []);
 
   const updateVoice = (v: Partial<VoicePrefs>) => setVoice({ ...voice, ...v });
+  const [kokoroVoices, setKokoroVoices] = useState<string[]>([]);
+  const [ttsNote, setTtsNote] = useState<string | null>(null);
+  const ttsUp = !!status?.tts?.up;
+
+  useEffect(() => {
+    if (!ttsUp) return;
+    void fetch("/api/tts/voices")
+      .then((r) => (r.ok ? r.json() : { voices: [] }))
+      .then((j: { voices: string[] }) => setKokoroVoices(j.voices));
+  }, [ttsUp]);
+
+  useEffect(() => {
+    const onFallback = (e: Event) => setTtsNote(`Kokoro không phản hồi nên đang đọc bằng giọng trình duyệt (${(e as CustomEvent<string>).detail}).`);
+    window.addEventListener(TTS_FALLBACK_EVENT, onFallback);
+    return () => window.removeEventListener(TTS_FALLBACK_EVENT, onFallback);
+  }, []);
 
   const backup = async () => {
     const json = await exportAll();
@@ -180,6 +210,37 @@ export default function SettingsPage() {
 
       <section className="card space-y-4 p-5">
         <h2 className="font-semibold">Giọng đọc của AI</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          {TTS_OPTIONS.map((o) => (
+            <button key={o.id} className={`chip ${(voice.ttsEngine ?? "auto") === o.id ? "chip-on" : ""}`} onClick={() => updateVoice({ ttsEngine: o.id })}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+        {status && (
+          <Row ok={ttsUp}>
+            Kokoro: {ttsUp ? `đang chạy · ${status.tts?.voices} giọng · dùng ${kokoroVoiceFor(voice)}` : "chưa chạy, app đọc bằng giọng trình duyệt"}
+          </Row>
+        )}
+        {ttsUp && kokoroVoices.length > 0 && (voice.ttsEngine ?? "auto") !== "browser" && (
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">Giọng Kokoro</span>
+            <select className="input w-auto py-1.5" value={voice.kokoroVoice ?? ""} onChange={(e) => updateVoice({ kokoroVoice: e.target.value || undefined })}>
+              <option value="">Theo lựa chọn bên dưới ({kokoroVoiceFor({ ...voice, kokoroVoice: undefined })})</option>
+              {VOICE_GROUPS.map(([prefix, label]) => (
+                <optgroup key={prefix} label={label}>
+                  {kokoroVoices
+                    .filter((v) => v.startsWith(prefix))
+                    .map((v) => (
+                      <option key={v} value={v}>
+                        {v.slice(3)}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="flex flex-wrap gap-2">
           {(["en-US", "en-GB"] as const).map((a) => (
             <button key={a} className={`chip ${voice.accent === a ? "chip-on" : ""}`} onClick={() => updateVoice({ accent: a })}>
@@ -201,8 +262,20 @@ export default function SettingsPage() {
           </button>
         </div>
         <p className="text-xs text-muted">
-          Đang dùng: {voiceName}. Trên Windows, Edge có sẵn các giọng “Natural” nghe tự nhiên nhất.
+          Giọng trình duyệt dự phòng: {voiceName}. Trên Windows, Edge có sẵn các giọng “Natural” nghe tự nhiên nhất.
         </p>
+        {ttsNote && <p className="text-xs text-warn">{ttsNote}</p>}
+        <details className="text-sm text-muted">
+          <summary className="cursor-pointer text-text">Cài giọng đọc Kokoro trên máy (một lần)</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>
+              Trong thư mục dự án, chạy: <code className="text-text">{"powershell -ExecutionPolicy Bypass -File scripts\\tts\\setup.ps1"}</code> (tải khoảng 150 MB).
+            </li>
+            <li>Mở app bằng biểu tượng trên Desktop: máy chủ Kokoro tự bật kèm (cửa sổ thu nhỏ “English Work and Life - TTS”).</li>
+            <li>Bấm <b className="text-text">Kiểm tra</b> ở mục Engine AI: dòng Kokoro chuyển xanh là dùng được.</li>
+          </ol>
+          <p className="mt-2">Kokoro chạy bằng CPU, không cần mạng. Trên bản Vercel/điện thoại app tự đọc bằng giọng trình duyệt.</p>
+        </details>
       </section>
 
       <section className="card space-y-3 p-5">

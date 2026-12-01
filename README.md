@@ -58,6 +58,21 @@ AI coach chấm phát âm luôn dùng Gemini (cần nghe file ghi âm). Cấu h�
 `LOCAL_LLM_BASE_URL` (LM Studio: `http://localhost:1234/v1`), `LOCAL_LLM_MODEL`, `LOCAL_LLM_REASONING`
 (`none` = tắt suy nghĩ ẩn cho nhanh), `LOCAL_LLM_TIMEOUT_MS`.
 
+### Giọng đọc Kokoro (trên máy, không cần mạng)
+
+AI có thể đọc bằng giọng **Kokoro** tự nhiên, chạy trên CPU của laptop. Cài một lần:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\tts\setup.ps1
+```
+
+Script tạo môi trường Python `.venv-tts`, cài gói và tải model (~150 MB) vào `scripts/tts/models/` (không đưa lên Git).
+Từ đó biểu tượng app tự bật máy chủ giọng đọc (cửa sổ thu nhỏ "English Work and Life - TTS", cổng 8880).
+Trong **Cài đặt → Giọng đọc của AI** chọn Tự động / Kokoro / Giọng trình duyệt và chọn giọng. Kokoro không chạy (hoặc trên
+Vercel/điện thoại) → app tự đọc bằng giọng trình duyệt.
+
+Muốn dùng Kokoro-FastAPI bằng Docker thay script Python: chạy container ở cổng 8880 và giữ `LOCAL_TTS_BASE_URL=http://127.0.0.1:8880/v1`.
+
 ## Tính năng
 
 | Mục | Làm gì |

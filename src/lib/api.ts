@@ -27,6 +27,7 @@ export interface ServerStatus {
   model: string;
   fastModel: string;
   local?: { up: boolean; model: string | null; models: string[]; baseUrl: string };
+  tts?: { up: boolean; voices: number };
 }
 
 /** POST to an AI route, attaching the learner's engine choice. */

@@ -1,12 +1,19 @@
 "use client";
 
+import { kokoroVoiceFor, type TtsEngine } from "@/lib/tts-core";
+import { speakVia, stopAll } from "@/lib/tts";
+
 export interface VoicePrefs {
   accent: "en-US" | "en-GB";
   gender: "female" | "male";
   rate: number;
+  /** auto = Kokoro when running, else browser voice */
+  ttsEngine?: TtsEngine;
+  /** Kokoro voice id chosen in Settings; empty = derived from accent + gender */
+  kokoroVoice?: string;
 }
 
-export const DEFAULT_VOICE: VoicePrefs = { accent: "en-US", gender: "female", rate: 1 };
+export const DEFAULT_VOICE: VoicePrefs = { accent: "en-US", gender: "female", rate: 1, ttsEngine: "auto" };
 export const VOICE_KEY = "ewl-voice";
 
 export function loadVoicePrefs(): VoicePrefs {
@@ -37,8 +44,18 @@ export function pickVoice(prefs: VoicePrefs): SpeechSynthesisVoice | null {
   return [...voices].sort((a, b) => score(b) - score(a))[0] ?? null;
 }
 
-/** Speak text with the learner's preferred voice; resolves when finished. */
+/** Speak text with the learner's preferred voice (Kokoro or browser); resolves when finished. */
 export function speak(text: string, prefs: VoicePrefs = loadVoicePrefs(), rateOverride?: number): Promise<void> {
+  const rate = rateOverride ?? prefs.rate;
+  return speakVia(prefs.ttsEngine ?? "auto", text, {
+    voice: kokoroVoiceFor(prefs),
+    speed: rate,
+    browser: () => speakBrowser(text, prefs, rate),
+  });
+}
+
+/** Browser speechSynthesis voice. */
+export function speakBrowser(text: string, prefs: VoicePrefs = loadVoicePrefs(), rateOverride?: number): Promise<void> {
   return new Promise((resolve) => {
     if (typeof speechSynthesis === "undefined") return resolve();
     speechSynthesis.cancel();
@@ -54,5 +71,5 @@ export function speak(text: string, prefs: VoicePrefs = loadVoicePrefs(), rateOv
 }
 
 export function stopSpeaking() {
-  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  stopAll();
 }

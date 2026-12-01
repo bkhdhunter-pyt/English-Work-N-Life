@@ -5,11 +5,19 @@ $root = Split-Path -Parent $PSScriptRoot
 $port = 3210
 $url = "http://localhost:$port"
 
-function Test-AppUp {
+function Test-PortUp([int]$p) {
     $client = New-Object System.Net.Sockets.TcpClient
-    try { return $client.ConnectAsync("127.0.0.1", $port).Wait(500) -and $client.Connected }
+    try { return $client.ConnectAsync("127.0.0.1", $p).Wait(500) -and $client.Connected }
     catch { return $false }
     finally { $client.Dispose() }
+}
+function Test-AppUp { Test-PortUp $port }
+
+# Local Kokoro voice (installed by scripts/tts/setup.ps1): start it in a minimized window if it isn't running.
+$ttsPython = Join-Path $root ".venv-tts\Scripts\python.exe"
+$ttsModel = Join-Path $root "scripts\tts\models\kokoro-v1.0.int8.onnx"
+if ((Test-Path $ttsPython) -and (Test-Path $ttsModel) -and -not (Test-PortUp 8880)) {
+    Start-Process cmd.exe -WindowStyle Minimized -ArgumentList "/k title English Work and Life - TTS && cd /d `"$root`" && `"$ttsPython`" scripts\tts\kokoro_server.py"
 }
 
 if (-not (Test-AppUp)) {

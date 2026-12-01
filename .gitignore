@@ -47,3 +47,7 @@ next-env.d.ts
 # original tree images and source docs (optimized copies live in public/levels, src/lib/quotes.ts)
 /levels/
 /Encouragement.docx
+
+# local Kokoro TTS (scripts/tts/setup.ps1)
+/.venv-tts/
+/scripts/tts/models/
