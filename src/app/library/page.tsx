@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Clock, Link2, Loader2, Plus, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { postJson } from "@/lib/api";
+import { postAi } from "@/lib/api";
 import { CATEGORY_LABEL, SUGGESTED_VIDEOS } from "@/lib/suggestions";
 import { parseVideoId } from "@/lib/youtube/url";
 import type { Lesson } from "@/lib/transcript/types";
@@ -42,7 +42,7 @@ export default function LibraryPage() {
     }
     setBusy("Đang lấy phụ đề, tách câu và dịch… (video dài có thể mất 20–60 giây)");
     try {
-      const res = await postJson<{ lesson: Lesson; warnings: string[] }>("/api/import", body);
+      const res = await postAi<{ lesson: Lesson; warnings: string[] }>("/api/import", body);
       await db.lessons.put(res.lesson);
       setWarnings(res.warnings);
       setUrl("");

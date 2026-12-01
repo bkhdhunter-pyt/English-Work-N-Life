@@ -4,12 +4,13 @@ import { parseSubtitleText } from "@/lib/transcript/subtitles";
 import { buildSentences } from "@/lib/transcript/segment";
 import type { CaptionEvent, Lesson, LessonSource } from "@/lib/transcript/types";
 import { sentenceIpa } from "@/lib/ipa";
-import { hasGemini } from "@/lib/gemini";
+import { aiAvailable, isEngine } from "@/lib/llm";
 import { punctuateWords, translateSentences } from "@/lib/lesson-ai";
 
 export const maxDuration = 120;
 
 interface ImportBody {
+  engine?: unknown;
   url?: string;
   subtitleText?: string;
   title?: string;
@@ -33,6 +34,8 @@ export async function POST(req: Request) {
     return Response.json({ error: "Dữ liệu gửi lên không hợp lệ." }, { status: 400 });
   }
   const warnings: string[] = [];
+  const engine = isEngine(body.engine) ? body.engine : "cloud";
+  const hasAi = await aiAvailable(engine);
   const videoId = body.url ? parseVideoId(body.url) : null;
   if (body.url && !videoId) {
     return Response.json({ error: "Link YouTube không hợp lệ." }, { status: 400 });
@@ -76,14 +79,14 @@ export async function POST(req: Request) {
 
   let punctuated: string | undefined;
   if (source === "asr") {
-    if (hasGemini()) {
+    if (hasAi) {
       try {
-        punctuated = await punctuateWords(events.flatMap((e) => e.words ?? []).map((w) => w.text));
+        punctuated = await punctuateWords(events.flatMap((e) => e.words ?? []).map((w) => w.text), engine);
       } catch (e) {
         warnings.push(`Không thêm được dấu câu (${(e as Error).message}); câu được tách theo khoảng lặng.`);
       }
     } else {
-      warnings.push("Video chỉ có phụ đề tự động và chưa có Gemini key, nên câu được tách theo khoảng lặng.");
+      warnings.push("Video chỉ có phụ đề tự động và chưa có engine AI (Gemini key hoặc Ollama), nên câu được tách theo khoảng lặng.");
     }
   }
 
@@ -94,8 +97,8 @@ export async function POST(req: Request) {
   sentences.forEach((s) => (s.ipa = sentenceIpa(s.text)));
 
   const title = body.title?.trim() || info?.title || "Bài học tự thêm";
-  if (hasGemini()) {
-    const tr = await translateSentences(sentences, title);
+  if (hasAi) {
+    const tr = await translateSentences(sentences, title, engine);
     const vi = new Map(tr.items.map((x) => [x.index, x.vi]));
     sentences.forEach((s) => {
       const t = vi.get(s.index);
@@ -107,7 +110,7 @@ export async function POST(req: Request) {
       );
     }
   } else {
-    warnings.push("Chưa có Gemini key nên chưa có bản dịch tiếng Việt.");
+    warnings.push("Chưa có engine AI (Gemini key hoặc Ollama) nên chưa có bản dịch tiếng Việt.");
   }
 
   const last = sentences[sentences.length - 1];

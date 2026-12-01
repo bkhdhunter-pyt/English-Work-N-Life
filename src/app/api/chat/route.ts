@@ -1,4 +1,4 @@
-import { errorResponse, generateJson } from "@/lib/gemini";
+import { errorResponse, generateJsonWith, isEngine } from "@/lib/llm";
 import type { ChatMessage, ChatTurn, Scenario } from "@/lib/chat-types";
 
 export const maxDuration = 60;
@@ -24,7 +24,7 @@ function systemPrompt(s: Scenario): string {
     "The learner's messages come from speech recognition or typing; you cannot hear them, so never comment on pronunciation.",
     "Rules for 'reply': 1-3 short, natural spoken sentences; usually end with a question that moves the situation forward; never lecture or switch roles.",
     "Rules for feedback on the learner's LAST message only:",
-    "- 'correction': only for real grammar/word mistakes (ignore missing capital letters or punctuation, since the text comes from speech recognition). null if there is no real mistake.",
+    "- 'correction': check the learner's last message for: articles (a/an/the), missing auxiliaries in questions (do/does/did), subject-verb agreement and verb forms after auxiliaries (does it HAVE), wrong word forms (allergy vs allergic), tense, prepositions, word order. If ANY of these errors exists, 'correction' MUST be an object with the whole corrected sentence. Ignore only capitalisation and punctuation (the text comes from speech recognition). null only if the sentence is grammatically correct.",
     "- 'better': a more natural way a native speaker would say the learner's last message, or null if it was already natural.",
     "- explanation_vi: short explanation in Vietnamese.",
     "'suggestions': 3 short English replies the learner could say next (different ideas, at the learner's level).",
@@ -35,13 +35,13 @@ function systemPrompt(s: Scenario): string {
 
 export async function POST(req: Request) {
   try {
-    const { scenario, history } = (await req.json()) as { scenario: Scenario; history: ChatMessage[] };
+    const { scenario, history, engine } = (await req.json()) as { scenario: Scenario; history: ChatMessage[]; engine?: unknown };
     if (!scenario || !Array.isArray(history) || history.length === 0) {
       return Response.json({ error: "Thiếu kịch bản hoặc lịch sử hội thoại." }, { status: 400 });
     }
     const transcript = history.map((m) => `${m.role === "ai" ? scenario.partner : "Learner"}: ${m.text}`).join("\n");
     const learnerTurns = history.filter((m) => m.role === "user").length;
-    const turn = await generateJson<ChatTurn>({
+    const { data: turn, provider } = await generateJsonWith<ChatTurn>(isEngine(engine) ? engine : "cloud", {
       tier: "main",
       system: systemPrompt(scenario),
       parts: [`Conversation so far:\n${transcript}\n\n(Learner turns so far: ${learnerTurns}) Respond as ${scenario.partner}.`],
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
       },
       temperature: 0.8,
     });
-    return Response.json(turn);
+    return Response.json(turn, { headers: { "X-LLM-Provider": provider } });
   } catch (e) {
     return errorResponse(e);
   }

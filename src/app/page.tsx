@@ -6,7 +6,7 @@ import { ArrowRight, BookOpenText, Clock, Flame, GraduationCap, Library, Message
 import { db } from "@/lib/db";
 import { dayKey, lastNDays } from "@/lib/stats";
 import { SCENARIOS } from "@/lib/scenarios";
-import { useGeminiReady } from "@/lib/api";
+import { NO_AI_HINT, useAiReady } from "@/lib/api";
 import { useClientValue } from "@/hooks/useStored";
 import TreeCard from "@/components/TreeCard";
 import { streakWithFreeze } from "@/lib/xp";
@@ -21,7 +21,7 @@ function greeting(h: number) {
 }
 
 export default function Home() {
-  const gemini = useGeminiReady();
+  const gemini = useAiReady();
   const rows = useLiveQuery(() => db.practice.toArray(), []) ?? [];
   const dueCount = useLiveQuery(() => db.vocab.where("due").belowOrEqual(Date.now()).count(), []) ?? 0;
   const lessonCount = useLiveQuery(() => db.lessons.count(), []) ?? 0;
@@ -53,7 +53,7 @@ export default function Home() {
 
       {gemini === false && (
         <Link href="/settings" className="block rounded-xl border border-warn/40 bg-warn/10 p-4 text-sm text-warn hover:bg-warn/15">
-          Chưa cấu hình Gemini API key: Shadowing và Dictation vẫn dùng được, nhưng dịch câu, tra từ, AI coach và nói với AI cần key. Bấm để xem hướng dẫn →
+          {NO_AI_HINT} Shadowing và Dictation vẫn dùng được bình thường. Bấm để xem hướng dẫn →
         </Link>
       )}
 

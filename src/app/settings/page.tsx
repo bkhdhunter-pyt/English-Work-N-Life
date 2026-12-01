@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { CheckCircle2, Download, Trash2, Upload, Volume2, XCircle } from "lucide-react";
+import { CheckCircle2, Download, Loader2, RefreshCw, Trash2, Upload, Volume2, XCircle } from "lucide-react";
 import { db, exportAll, importAll } from "@/lib/db";
-import { getStatus, type ServerStatus } from "@/lib/api";
+import { getStatus, refreshStatus, type ServerStatus } from "@/lib/api";
+import { useEngine } from "@/lib/engine";
+import type { Engine } from "@/lib/llm/types";
+
+const ENGINE_OPTIONS: { id: Engine; label: string; desc: string }[] = [
+  { id: "auto", label: "Tự động", desc: "Dùng Gemma trên máy nếu Ollama đang chạy, không thì Gemini. Hợp cho cả laptop lẫn điện thoại." },
+  { id: "local", label: "Local (Gemma)", desc: "Chỉ dùng model trên máy: nhanh, miễn phí, không giới hạn lượt, dữ liệu không rời máy." },
+  { id: "cloud", label: "Cloud (Gemini)", desc: "Chỉ dùng Gemini qua Internet. Gói miễn phí có giới hạn lượt mỗi phút/ngày." },
+];
 import { DEFAULT_VOICE, VOICE_KEY, pickVoice, speak, type VoicePrefs } from "@/lib/speech";
 import { useClientValue, useStored } from "@/hooks/useStored";
 
@@ -23,6 +31,18 @@ function Row({ ok, children }: { ok: boolean; children: React.ReactNode }) {
 
 export default function SettingsPage() {
   const [status, setStatus] = useState<ServerStatus | null>(null);
+  const [engine, setEngine] = useEngine();
+  const [checking, setChecking] = useState(false);
+  const check = async () => {
+    setChecking(true);
+    try {
+      const s = await refreshStatus();
+      setStatus(s);
+      if (s.local?.up) await fetch("/api/llm/warmup", { method: "POST" }).catch(() => undefined);
+    } finally {
+      setChecking(false);
+    }
+  };
   const [voice, setVoice] = useStored<VoicePrefs>(VOICE_KEY, DEFAULT_VOICE);
   const [msg, setMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -76,8 +96,52 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold">Cài đặt</h1>
       {msg && <p className="rounded-xl border border-brand/40 bg-brand/10 p-3 text-sm text-brand">{msg}</p>}
 
+      <section className="card space-y-4 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-semibold">Engine AI</h2>
+          <button className="btn-ghost" onClick={check} disabled={checking}>
+            {checking ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Kiểm tra
+          </button>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {ENGINE_OPTIONS.map((o) => (
+            <button
+              key={o.id}
+              onClick={() => setEngine(o.id)}
+              className={`rounded-xl border p-3 text-left text-sm transition-colors ${engine === o.id ? "border-brand bg-brand/10" : "border-line hover:border-brand/50"}`}
+            >
+              <div className={`font-semibold ${engine === o.id ? "text-brand" : ""}`}>{o.label}</div>
+              <div className="mt-1 text-xs text-muted">{o.desc}</div>
+            </button>
+          ))}
+        </div>
+        {status && (
+          <div className="space-y-1.5">
+            <Row ok={!!status.local?.up}>
+              Local: {status.local?.up ? `đang chạy · model ${status.local.model ?? "?"}` : `chưa chạy (${status.local?.baseUrl ?? "http://localhost:11434/v1"})`}
+            </Row>
+            <Row ok={status.gemini}>Cloud: {status.gemini ? `có key · ${status.model}` : "chưa có GEMINI_API_KEY"}</Row>
+          </div>
+        )}
+        <details className="text-sm text-muted">
+          <summary className="cursor-pointer text-text">Cách bật Gemma trên máy (Ollama)</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>Mở ứng dụng <b className="text-text">Ollama</b> (biểu tượng lạc đà ở khay hệ thống). Ollama thường tự chạy khi bật máy.</li>
+            <li>
+              Lần đầu chạy lệnh <code className="text-text">ollama pull gemma4:12b</code> (máy bạn đã có sẵn model này).
+            </li>
+            <li>Bấm <b className="text-text">Kiểm tra</b> ở trên: đèn Local chuyển xanh là dùng được. Câu trả lời đầu tiên có thể chờ ~20 giây để nạp model.</li>
+            <li>
+              Đổi model hoặc dùng LM Studio: sửa <code className="text-text">LOCAL_LLM_MODEL</code> / <code className="text-text">LOCAL_LLM_BASE_URL</code> trong{" "}
+              <code className="text-text">.env.local</code> rồi khởi động lại app.
+            </li>
+          </ol>
+          <p className="mt-2">AI coach chấm phát âm luôn dùng Gemini vì cần nghe file ghi âm. Trên bản Vercel (điện thoại) chỉ có Cloud.</p>
+        </details>
+      </section>
+
       <section className="card space-y-3 p-5">
-        <h2 className="font-semibold">Gemini AI</h2>
+        <h2 className="font-semibold">Gemini AI (Cloud)</h2>
         {status && (
           <Row ok={status.gemini}>
             {status.gemini ? `Đã kết nối · model ${status.model} / ${status.fastModel}` : "Chưa có GEMINI_API_KEY"}

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, BookmarkPlus, Check, Flag, Languages, Loader2, Mic, RotateCcw, Send, Sparkles, Square, Volume2 } from "lucide-react";
+import { ArrowLeft, BookmarkPlus, Check, Flag, Languages, Loader2, Mic, RotateCcw, Send, Sparkles, Square, Volume2, Cloud } from "lucide-react";
 import { addVocab, db } from "@/lib/db";
 import { findScenario } from "@/lib/scenarios";
-import { postJson } from "@/lib/api";
+import { ApiError, postAi } from "@/lib/api";
+import { currentEngine, useEngine } from "@/lib/engine";
 import { speak, stopSpeaking } from "@/lib/speech";
 import { useRecorder } from "@/hooks/useRecorder";
 import { awardXp } from "@/lib/xp-store";
@@ -23,6 +24,8 @@ export default function ChatView({ scenarioId }: { scenarioId: string }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [, setEngine] = useEngine();
   const [ended, setEnded] = useState(false);
   const [summary, setSummary] = useState<ChatSummary | null>(null);
   const [summarizing, setSummarizing] = useState(false);
@@ -53,6 +56,11 @@ export default function ChatView({ scenarioId }: { scenarioId: string }) {
 
   useEffect(() => () => stopSpeaking(), []);
 
+  // Load the local model in the background so the first answer is quick.
+  useEffect(() => {
+    if (currentEngine() !== "cloud") void fetch("/api/llm/warmup", { method: "POST" }).catch(() => undefined);
+  }, []);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, busy, summary]);
@@ -62,8 +70,9 @@ export default function ChatView({ scenarioId }: { scenarioId: string }) {
       if (!scenario) return;
       setBusy(true);
       setError(null);
+      setErrorCode(null);
       try {
-        const turn = await postJson<ChatTurn>("/api/chat", { scenario, history: history.map(({ role, text }) => ({ role, text })) });
+        const turn = await postAi<ChatTurn>("/api/chat", { scenario, history: history.map(({ role, text }) => ({ role, text })) });
         const updated = [...history];
         const lastUser = updated.length - 1;
         updated[lastUser] = { ...updated[lastUser], correction: turn.correction, better: turn.better };
@@ -75,6 +84,7 @@ export default function ChatView({ scenarioId }: { scenarioId: string }) {
         void speak(turn.reply);
       } catch (e) {
         setError((e as Error).message);
+        setErrorCode(e instanceof ApiError ? (e.code ?? null) : null);
       } finally {
         setBusy(false);
       }
@@ -117,7 +127,7 @@ export default function ChatView({ scenarioId }: { scenarioId: string }) {
     setSummarizing(true);
     setError(null);
     try {
-      const s = await postJson<ChatSummary>("/api/chat/summary", { scenario, history: messages.map(({ role, text }) => ({ role, text })) });
+      const s = await postAi<ChatSummary>("/api/chat/summary", { scenario, history: messages.map(({ role, text }) => ({ role, text })) });
       setSummary(s);
       void persist(messages, s);
       const turns = Math.min(10, messages.filter((m) => m.role === "user").length);
@@ -237,11 +247,26 @@ export default function ChatView({ scenarioId }: { scenarioId: string }) {
           {error && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-bad/40 bg-bad/10 p-3 text-sm text-bad">
               <span>{error}</span>
-              {messages[messages.length - 1]?.role === "user" && !busy && (
-                <button className="btn-ghost" onClick={() => askAI(messages)}>
-                  <RotateCcw size={14} /> Thử lại
-                </button>
-              )}
+              <span className="flex shrink-0 gap-2">
+                {errorCode === "LOCAL_DOWN" && messages[messages.length - 1]?.role === "user" && !busy && (
+                  <button
+                    className="btn-primary"
+                    onClick={() => {
+                      setEngine("cloud");
+                      setErrorCode(null);
+                      // currentEngine() reads localStorage, already updated by setEngine
+                      void askAI(messages);
+                    }}
+                  >
+                    <Cloud size={14} /> Chuyển sang Cloud
+                  </button>
+                )}
+                {messages[messages.length - 1]?.role === "user" && !busy && (
+                  <button className="btn-ghost" onClick={() => askAI(messages)}>
+                    <RotateCcw size={14} /> Thử lại
+                  </button>
+                )}
+              </span>
             </div>
           )}
 

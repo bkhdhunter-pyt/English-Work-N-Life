@@ -1,16 +1,16 @@
-import { errorResponse, generateJson } from "@/lib/gemini";
+import { errorResponse, generateJsonWith, isEngine } from "@/lib/llm";
 import type { ChatMessage, ChatSummary, Scenario } from "@/lib/chat-types";
 
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
   try {
-    const { scenario, history } = (await req.json()) as { scenario: Scenario; history: ChatMessage[] };
+    const { scenario, history, engine } = (await req.json()) as { scenario: Scenario; history: ChatMessage[]; engine?: unknown };
     if (!history?.some((m) => m.role === "user")) {
       return Response.json({ error: "Bạn chưa nói câu nào để tổng kết." }, { status: 400 });
     }
     const transcript = history.map((m) => `${m.role === "ai" ? scenario.partner : "Learner"}: ${m.text}`).join("\n");
-    const summary = await generateJson<ChatSummary>({
+    const { data: summary, provider } = await generateJsonWith<ChatSummary>(isEngine(engine) ? engine : "cloud", {
       tier: "main",
       system:
         "Bạn là giáo viên tiếng Anh giao tiếp cho người Việt. Tổng kết buổi luyện nói nhập vai: nhận xét chung ngắn gọn, động viên; " +
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
       },
       temperature: 0.3,
     });
-    return Response.json(summary);
+    return Response.json(summary, { headers: { "X-LLM-Provider": provider } });
   } catch (e) {
     return errorResponse(e);
   }

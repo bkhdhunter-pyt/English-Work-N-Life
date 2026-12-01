@@ -40,6 +40,24 @@ trong 2 phút. Đổi danh sách dự phòng bằng `GEMINI_FALLBACK_MODELS` (ph
 Không có key thì Shadowing, Dictation, chấm từng từ, flashcard và thống kê vẫn chạy. Riêng dịch câu, tra nghĩa,
 AI coach phát âm, thêm dấu câu cho phụ đề tự động và nói chuyện với AI cần key.
 
+### AI chạy trên máy (Ollama · Gemma 4 12B)
+
+Ngoài Gemini (Cloud), app dùng được **Gemma 4 12B chạy ngay trên laptop** qua Ollama: nhanh (~2 giây mỗi câu), miễn phí,
+không giới hạn lượt, dữ liệu không rời máy.
+
+1. Cài và mở [Ollama](https://ollama.com), rồi tải model (chỉ một lần): `ollama pull gemma4:12b`.
+2. Vào **Cài đặt → Engine AI**, chọn **Tự động** (mặc định) hoặc **Local**, bấm **Kiểm tra**.
+
+| Engine | Dùng gì |
+|---|---|
+| Tự động | Gemma nếu Ollama đang chạy, không thì Gemini. Trên Vercel/điện thoại luôn là Gemini. |
+| Local | Chỉ Gemma. Tắt Ollama giữa chừng → app báo và có nút "Chuyển sang Cloud". |
+| Cloud | Chỉ Gemini, như trước. |
+
+AI coach chấm phát âm luôn dùng Gemini (cần nghe file ghi âm). Cấu hình nâng cao trong `.env.local`:
+`LOCAL_LLM_BASE_URL` (LM Studio: `http://localhost:1234/v1`), `LOCAL_LLM_MODEL`, `LOCAL_LLM_REASONING`
+(`none` = tắt suy nghĩ ẩn cho nhanh), `LOCAL_LLM_TIMEOUT_MS`.
+
 ## Tính năng
 
 | Mục | Làm gì |

@@ -1,4 +1,4 @@
-import { errorResponse, generateJson } from "@/lib/gemini";
+import { errorResponse, generateJsonWith, isEngine } from "@/lib/llm";
 import { wordToIpa } from "@/lib/ipa";
 
 export interface Definition {
@@ -14,9 +14,9 @@ export interface Definition {
 
 export async function POST(req: Request) {
   try {
-    const { word, sentence } = (await req.json()) as { word: string; sentence?: string };
+    const { word, sentence, engine } = (await req.json()) as { word: string; sentence?: string; engine?: unknown };
     if (!word?.trim()) return Response.json({ error: "Thiếu từ cần tra." }, { status: 400 });
-    const d = await generateJson<Omit<Definition, "ipa">>({
+    const { data: d, provider } = await generateJsonWith<Omit<Definition, "ipa">>(isEngine(engine) ? engine : "cloud", {
       tier: "fast",
       system:
         "Bạn là từ điển Anh–Việt cho người học. Giải nghĩa từ hoặc cụm từ ĐÚNG THEO NGỮ CẢNH câu đã cho. " +
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       },
       temperature: 0.2,
     });
-    return Response.json({ ...d, ipa: wordToIpa(word) ?? wordToIpa(d.lemma) });
+    return Response.json({ ...d, ipa: wordToIpa(word) ?? wordToIpa(d.lemma) }, { headers: { "X-LLM-Provider": provider } });
   } catch (e) {
     return errorResponse(e);
   }

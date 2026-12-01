@@ -9,7 +9,7 @@ import { SCENARIOS } from "@/lib/scenarios";
 import type { Scenario } from "@/lib/chat-types";
 import { DEFAULT_VOICE, VOICE_KEY, speak, type VoicePrefs } from "@/lib/speech";
 import { useStored } from "@/hooks/useStored";
-import { NO_GEMINI_HINT, useGeminiReady } from "@/lib/api";
+import { NO_AI_HINT, useAiReady } from "@/lib/api";
 
 const LEVELS = ["A2", "B1", "B2", "C1"] as const;
 const SPEEDS = [
@@ -20,7 +20,7 @@ const SPEEDS = [
 
 export default function SpeakingPage() {
   const router = useRouter();
-  const gemini = useGeminiReady();
+  const gemini = useAiReady();
   const custom = useLiveQuery(() => db.scenarios.toArray(), []) ?? [];
   const convs = useLiveQuery(() => db.conversations.toArray(), []) ?? [];
   const [cat, setCat] = useState<"all" | "work" | "life">("all");
@@ -46,7 +46,7 @@ export default function SpeakingPage() {
         </button>
       </header>
 
-      {gemini === false && <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-warn">{NO_GEMINI_HINT}</p>}
+      {gemini === false && <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-warn">{NO_AI_HINT}</p>}
 
       <div className="flex flex-wrap gap-2">
         {(

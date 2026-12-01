@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookmarkCheck, BookmarkPlus, ExternalLink, Loader2, Volume2, X } from "lucide-react";
 import { addVocab, cached } from "@/lib/db";
-import { postJson, useGeminiReady } from "@/lib/api";
+import { NO_AI_HINT, postAi, useAiReady } from "@/lib/api";
 import { speak } from "@/lib/speech";
 import type { Definition } from "@/app/api/define/route";
 
@@ -22,7 +22,7 @@ const clean = (w: string) => w.replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, "").r
 
 export default function WordLookup({ target, onClose }: { target: LookupTarget; onClose: () => void }) {
   const word = clean(target.word);
-  const gemini = useGeminiReady();
+  const gemini = useAiReady();
   const reqKey = `define:${word.toLowerCase()}|${target.sentence}`;
   const [result, setResult] = useState<{ key: string; def?: Definition; err?: string } | null>(null);
   const def = result?.key === reqKey ? (result.def ?? null) : null;
@@ -34,7 +34,7 @@ export default function WordLookup({ target, onClose }: { target: LookupTarget; 
   useEffect(() => {
     if (gemini !== true) return;
     let alive = true;
-    cached(reqKey, () => postJson<Definition>("/api/define", { word, sentence: target.sentence }))
+    cached(reqKey, () => postAi<Definition>("/api/define", { word, sentence: target.sentence }))
       .then((d) => alive && setResult({ key: reqKey, def: d }))
       .catch((e) => alive && setResult({ key: reqKey, err: e.message }));
     return () => {
@@ -102,7 +102,7 @@ export default function WordLookup({ target, onClose }: { target: LookupTarget; 
         </div>
 
         <div className="mt-3 text-sm">
-          {gemini === false && <p className="text-muted">Chưa có Gemini key nên chưa giải nghĩa được. Bạn vẫn lưu được từ này.</p>}
+          {gemini === false && <p className="text-muted">{NO_AI_HINT} Bạn vẫn lưu được từ này.</p>}
           {gemini && !def && !err && (
             <p className="flex items-center gap-2 text-muted">
               <Loader2 size={14} className="animate-spin" /> Đang tra nghĩa theo ngữ cảnh…

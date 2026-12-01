@@ -8,7 +8,7 @@ import { db, saveCurrent, type PracticeMode } from "@/lib/db";
 import { useYouTube } from "@/hooks/useYouTube";
 import { usePracticeTimer } from "@/hooks/usePracticeTimer";
 import { useStored } from "@/hooks/useStored";
-import { postJson, useGeminiReady } from "@/lib/api";
+import { postAi, useAiReady } from "@/lib/api";
 import type { TranslateResult } from "@/lib/lesson-ai";
 import SentenceList from "@/components/lesson/SentenceList";
 import ShadowingPanel from "@/components/lesson/ShadowingPanel";
@@ -32,7 +32,7 @@ export default function LessonView({ id }: { id: string }) {
   const yt = useYouTube(lesson?.videoId);
   const { hostRef, ready: ytReady, playing: ytPlaying, playSegment: ytPlay, pause: ytPause, setRate: ytSetRate } = yt;
   const ping = usePracticeTimer(mode);
-  const gemini = useGeminiReady();
+  const gemini = useAiReady();
   const [trState, setTrState] = useState<"idle" | "running" | string>("idle");
 
   const translateLesson = async () => {
@@ -40,7 +40,7 @@ export default function LessonView({ id }: { id: string }) {
     setTrState("running");
     try {
       const missing = lesson.sentences.filter((s) => !s.vi).map((s) => ({ index: s.index, text: s.text }));
-      const res = await postJson<TranslateResult>("/api/translate", { title: lesson.title, sentences: missing });
+      const res = await postAi<TranslateResult>("/api/translate", { title: lesson.title, sentences: missing });
       const vi = new Map(res.items.map((x) => [x.index, x.vi]));
       await db.lessons.update(lesson.id, { sentences: lesson.sentences.map((s) => (vi.has(s.index) ? { ...s, vi: vi.get(s.index) } : s)) });
       setTrState(res.failed > 0 ? `Còn ${res.failed} câu chưa dịch được, bấm "Dịch cả bài" lần nữa để dịch tiếp.` : "idle");
