@@ -55,10 +55,32 @@ AI coach phát âm, thêm dấu câu cho phụ đề tự động và nói chuy�
 **Phím tắt trong bài học:** `Space` phát/dừng câu · `←` `→` đổi câu · `R` ghi âm (Shadowing) · `Enter` kiểm tra,
 `Ctrl` nghe lại (Dictation) · `Space` lật thẻ, `1–4` chấm thẻ (Flashcard).
 
+## Cây tri thức & XP
+
+Mỗi thành tích cho XP; XP nuôi một cái cây lớn dần qua 100 level (đổi hình ở level 1–10, 15, 20, …, 60, 70, 80, 90, 100).
+XP chỉ thưởng **thành tích lần đầu và tiến bộ thật**, nên lặp lại một câu đã thuộc không được thêm XP:
+
+| Hoạt động | XP |
+|---|---|
+| Shadowing: câu lần đầu đạt ≥ 80 % | 2 (tối đa 40/ngày) |
+| Shadowing: vượt kỷ lục cũ của câu ≥ 10 điểm | 1 (tối đa 20/ngày) |
+| Dictation: câu lần đầu đúng 100 % (+1 nếu đúng ngay lần gõ đầu, không gợi ý) | 2 (+1) |
+| Ôn từ vựng: mỗi 2 thẻ | 1 (tối đa 20/ngày) |
+| Nói với AI: hoàn thành kịch bản | 10 + 1/lượt (tối đa 10) + 5 nếu điểm ≥ 80 |
+| Lần luyện đầu tiên trong ngày · chuỗi 7 ngày | 5 · 20 |
+
+Quá 200 XP/ngày thì phần vượt tính một nửa. Chuỗi ngày được bỏ qua 1 ngày nghỉ mỗi tuần. Không bao giờ bị trừ XP;
+nghỉ từ 3 ngày thì cây nhạt màu để nhắc bạn "tưới cây".
+
+Ảnh cây gốc nằm trong `levels/` (không đưa lên Git). Sau khi đổi ảnh gốc, chạy `npm run levels:optimize` để tạo lại
+bản WebP nhẹ trong `public/levels/`. Danh ngôn lấy từ `Encouragement.docx` bằng `python scripts/extract-quotes.py`.
+
 ## Dữ liệu
 
 Mọi dữ liệu học lưu trong IndexedDB của trình duyệt đang dùng. Đổi trình duyệt/máy hoặc xoá dữ liệu trình duyệt
 sẽ mất dữ liệu nếu không sao lưu → dùng **Cài đặt → Sao lưu (JSON)** định kỳ.
+Khôi phục **gộp** dữ liệu (không ghi đè): từ trùng giữ bản đã ôn nhiều hơn, điểm câu lấy điểm cao nhất, khôi phục lại
+cùng một file không làm nhân đôi XP hay số phút. Nhờ vậy chuyển qua lại giữa máy tính và điện thoại (qua Google Drive) an toàn.
 
 ## Kiểm thử
 

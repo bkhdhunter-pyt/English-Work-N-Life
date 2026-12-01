@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Eye, Lightbulb, Wand2 } from "lucide-react";
 import { alignWords, accuracy, splitWords, type WordResult } from "@/lib/score";
 import { saveScore } from "@/lib/db";
+import { awardScore } from "@/lib/xp-store";
 import PlayerControls from "./PlayerControls";
 import type { PracticeContext } from "./types";
 
@@ -32,11 +33,14 @@ export default function DictationPanel({ ctx }: { ctx: PracticeContext }) {
       return;
     }
     const r = alignWords(refWords, splitWords(input));
+    // first try = first check of this sentence, with no hints used
+    const firstTry = results === null && revealed.size === 0 && !firstLetters;
     setResults(r);
     setCheckedInput(input);
     // revealed words count as missed for scoring
     const pts = accuracy(r.map((x, i) => (revealed.has(i) && x.status === "correct" ? { ...x, status: "close" as const } : x)));
-    for (const i of segment.indices) void saveScore(lesson.id, "dictation", i, pts);
+    for (const i of segment.indices)
+      void saveScore(lesson.id, "dictation", i, pts).then(({ previous }) => awardScore("dictation", previous, pts, firstTry, lesson.id));
   };
 
   const revealNext = () => {

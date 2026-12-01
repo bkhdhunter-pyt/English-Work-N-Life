@@ -5,6 +5,7 @@ import type { Lesson } from "@/lib/transcript/types";
 import type { ChatMessage, ChatSummary, Scenario } from "@/lib/chat-types";
 import { newCard, type SrsState } from "@/lib/srs";
 import { dayKey, type Activity } from "@/lib/stats";
+import type { XpSource } from "@/lib/xp";
 
 export type PracticeMode = "shadowing" | "dictation";
 
@@ -60,6 +61,42 @@ export interface Conversation {
   updatedAt: number;
 }
 
+/** One XP grant. String ids (UUID) so backups from two devices merge without collisions. */
+export interface XpEvent {
+  id: string;
+  at: number;
+  /** Local calendar day YYYY-MM-DD */
+  date: string;
+  source: XpSource;
+  amount: number;
+  meta?: Record<string, string | number>;
+}
+
+/* E-Tutor tables (filled in Phase 4); declared now so the database migrates only once. */
+export interface TutorTopicRow {
+  id: string;
+  mode: "onshore" | "offshore";
+  [k: string]: unknown;
+}
+export interface TutorSessionRow {
+  id: string;
+  mode: "onshore" | "offshore";
+  topicId: string;
+  updatedAt: number;
+  [k: string]: unknown;
+}
+export interface WorkLogRow {
+  date: string;
+  updatedAt: number;
+  [k: string]: unknown;
+}
+export interface TutorNoteRow {
+  id: string;
+  mode: "onshore" | "offshore";
+  createdAt: number;
+  [k: string]: unknown;
+}
+
 class AppDB extends Dexie {
   lessons!: Table<Lesson, string>;
   progress!: Table<LessonProgress, [string, string]>;
@@ -69,6 +106,11 @@ class AppDB extends Dexie {
   recordings!: Table<RecordingRow, string>;
   conversations!: Table<Conversation, number>;
   scenarios!: Table<Scenario, string>;
+  xpEvents!: Table<XpEvent, string>;
+  tutorTopics!: Table<TutorTopicRow, string>;
+  tutorSessions!: Table<TutorSessionRow, string>;
+  workLog!: Table<WorkLogRow, string>;
+  tutorNotes!: Table<TutorNoteRow, string>;
 
   constructor() {
     super("english-work-life");
@@ -81,6 +123,13 @@ class AppDB extends Dexie {
       recordings: "key",
       conversations: "++id, scenarioId, updatedAt",
       scenarios: "id",
+    });
+    this.version(2).stores({
+      xpEvents: "id, date, source, at",
+      tutorTopics: "id, mode",
+      tutorSessions: "id, mode, topicId, updatedAt",
+      workLog: "date",
+      tutorNotes: "id, mode, createdAt",
     });
   }
 }
@@ -102,11 +151,14 @@ export async function getProgress(lessonId: string, mode: PracticeMode): Promise
   return (await db.progress.get([lessonId, mode])) ?? { lessonId, mode, scores: {}, current: 0, updatedAt: 0 };
 }
 
-export async function saveScore(lessonId: string, mode: PracticeMode, index: number, score: number): Promise<void> {
+/** Store the best score for a sentence; returns the best score it had before (undefined if never scored). */
+export async function saveScore(lessonId: string, mode: PracticeMode, index: number, score: number): Promise<{ previous: number | undefined }> {
   const p = await getProgress(lessonId, mode);
-  p.scores = { ...p.scores, [index]: Math.max(p.scores[index] ?? 0, score) };
+  const previous = p.scores[index];
+  p.scores = { ...p.scores, [index]: Math.max(previous ?? 0, score) };
   p.updatedAt = Date.now();
   await db.progress.put(p);
+  return { previous };
 }
 
 export async function saveCurrent(lessonId: string, mode: PracticeMode, current: number): Promise<void> {
@@ -135,21 +187,86 @@ export async function cached<T>(key: string, load: () => Promise<T>): Promise<T>
   return value;
 }
 
-const EXPORT_TABLES = ["lessons", "progress", "vocab", "practice", "conversations", "scenarios"] as const;
+const EXPORT_TABLES = [
+  "lessons",
+  "progress",
+  "vocab",
+  "practice",
+  "conversations",
+  "scenarios",
+  "xpEvents",
+  "tutorTopics",
+  "tutorSessions",
+  "workLog",
+  "tutorNotes",
+] as const;
 
 export async function exportAll(): Promise<string> {
   const data: Record<string, unknown[]> = {};
   for (const t of EXPORT_TABLES) data[t] = await db.table(t).toArray();
-  return JSON.stringify({ app: "english-work-life", version: 1, exportedAt: new Date().toISOString(), data });
+  return JSON.stringify({ app: "english-work-life", version: 2, exportedAt: new Date().toISOString(), data });
 }
 
+const rowsOf = <T,>(data: Record<string, unknown>, t: string): T[] => (Array.isArray(data[t]) ? (data[t] as T[]) : []);
+const translated = (l: Lesson) => l.sentences.filter((s) => s.vi).length;
+const reviewed = (c: VocabCard) => c.reps + c.lapses;
+
+/**
+ * Merge a backup (v1 or v2, possibly from another device) into this browser's data.
+ * Idempotent: restoring the same file twice changes nothing the second time.
+ */
 export async function importAll(json: string): Promise<void> {
   const parsed = JSON.parse(json);
   if (parsed?.app !== "english-work-life" || !parsed.data) throw new Error("File sao lưu không đúng định dạng.");
+  const data = parsed.data as Record<string, unknown>;
   await db.transaction("rw", EXPORT_TABLES.map((t) => db.table(t)), async () => {
-    for (const t of EXPORT_TABLES) {
-      const rows = parsed.data[t];
-      if (Array.isArray(rows)) await db.table(t).bulkPut(rows);
+    for (const l of rowsOf<Lesson>(data, "lessons")) {
+      const cur = await db.lessons.get(l.id);
+      if (!cur || translated(l) > translated(cur)) await db.lessons.put(l);
+    }
+
+    for (const p of rowsOf<LessonProgress>(data, "progress")) {
+      const cur = await db.progress.get([p.lessonId, p.mode]);
+      if (!cur) {
+        await db.progress.put(p);
+        continue;
+      }
+      const scores: Record<number, number> = { ...cur.scores };
+      for (const [k, v] of Object.entries(p.scores ?? {})) scores[Number(k)] = Math.max(scores[Number(k)] ?? 0, v);
+      const newer = (p.updatedAt ?? 0) > (cur.updatedAt ?? 0);
+      await db.progress.put({ ...cur, scores, current: newer ? p.current : cur.current, updatedAt: Math.max(cur.updatedAt, p.updatedAt ?? 0) });
+    }
+
+    for (const c of rowsOf<VocabCard>(data, "vocab")) {
+      const key = c.key ?? vocabKey(c.text);
+      const cur = await db.vocab.where("key").equals(key).first();
+      const incoming = { ...c, key };
+      delete incoming.id;
+      if (!cur) await db.vocab.add(incoming);
+      else if (reviewed(c) > reviewed(cur) || (reviewed(c) === reviewed(cur) && c.due > cur.due)) await db.vocab.put({ ...incoming, id: cur.id });
+    }
+
+    for (const r of rowsOf<PracticeRow>(data, "practice")) {
+      const cur = await db.practice.get([r.date, r.activity]);
+      if (!cur || r.seconds > cur.seconds) await db.practice.put(r);
+    }
+
+    for (const c of rowsOf<Conversation>(data, "conversations")) {
+      const dup = await db.conversations.where("scenarioId").equals(c.scenarioId).filter((x) => x.createdAt === c.createdAt).first();
+      if (dup) continue;
+      const incoming = { ...c };
+      delete incoming.id;
+      await db.conversations.add(incoming);
+    }
+
+    for (const w of rowsOf<WorkLogRow>(data, "workLog")) {
+      const cur = await db.workLog.get(w.date);
+      if (!cur || (w.updatedAt ?? 0) > (cur.updatedAt ?? 0)) await db.workLog.put(w);
+    }
+
+    for (const t of ["scenarios", "xpEvents", "tutorTopics", "tutorSessions", "tutorNotes"] as const) {
+      const rows = rowsOf<{ id: string }>(data, t).filter((r) => typeof r.id === "string");
+      if (rows.length) await db.table(t).bulkPut(rows);
     }
   });
 }

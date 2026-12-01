@@ -43,3 +43,7 @@ next-env.d.ts
 # superpowers workspace
 .superpowers/
 !.env.local.example
+
+# original tree images and source docs (optimized copies live in public/levels, src/lib/quotes.ts)
+/levels/
+/Encouragement.docx

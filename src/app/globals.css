@@ -62,3 +62,22 @@ body {
   background: #2a3a4b;
   border-radius: 8px;
 }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes tree-grow {
+  0% { opacity: 0; transform: scale(0.55); filter: drop-shadow(0 0 0 rgba(52, 211, 153, 0)); }
+  60% { opacity: 1; transform: scale(1.06); filter: drop-shadow(0 0 28px rgba(52, 211, 153, 0.75)); }
+  100% { transform: scale(1); filter: drop-shadow(0 0 14px rgba(52, 211, 153, 0.35)); }
+}
+
+.tree-reveal {
+  animation: tree-grow 1.4s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-reveal { animation: none; }
+}

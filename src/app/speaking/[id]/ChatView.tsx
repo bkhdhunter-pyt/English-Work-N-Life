@@ -9,6 +9,7 @@ import { findScenario } from "@/lib/scenarios";
 import { postJson } from "@/lib/api";
 import { speak, stopSpeaking } from "@/lib/speech";
 import { useRecorder } from "@/hooks/useRecorder";
+import { awardXp } from "@/lib/xp-store";
 import { usePracticeTimer } from "@/hooks/usePracticeTimer";
 import type { ChatMessage, ChatSummary, ChatTurn, Scenario } from "@/lib/chat-types";
 
@@ -119,6 +120,8 @@ export default function ChatView({ scenarioId }: { scenarioId: string }) {
       const s = await postJson<ChatSummary>("/api/chat/summary", { scenario, history: messages.map(({ role, text }) => ({ role, text })) });
       setSummary(s);
       void persist(messages, s);
+      const turns = Math.min(10, messages.filter((m) => m.role === "user").length);
+      void awardXp("speaking_complete", 10 + turns + (s.score >= 80 ? 5 : 0), { scenario: scenario.id, score: s.score });
     } catch (e) {
       setError((e as Error).message);
     } finally {

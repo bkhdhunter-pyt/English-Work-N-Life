@@ -6,6 +6,7 @@ import { useRecorder, MAX_RECORD_SECONDS } from "@/hooks/useRecorder";
 import { useStored } from "@/hooks/useStored";
 import { scoreSentence, type WordResult } from "@/lib/score";
 import { addVocab, saveScore } from "@/lib/db";
+import { awardScore } from "@/lib/xp-store";
 import { blobToWavBase64, playBlob } from "@/lib/audio";
 import { NO_GEMINI_HINT, postJson, useGeminiReady } from "@/lib/api";
 import type { CoachFeedback } from "@/app/api/coach/route";
@@ -68,7 +69,9 @@ export default function ShadowingPanel({
     if (!r.blob && !r.transcript) return;
     const { results, accuracy } = scoreSentence(segment.text, r.transcript);
     setAttempt({ transcript: r.transcript, results, accuracy, blob: r.blob });
-    if (r.transcript) for (const i of segment.indices) void saveScore(lesson.id, "shadowing", i, accuracy);
+    if (r.transcript)
+      for (const i of segment.indices)
+        void saveScore(lesson.id, "shadowing", i, accuracy).then(({ previous }) => awardScore("shadowing", previous, accuracy, false, lesson.id));
     ctx.ping();
   }, [ctx, rec, segment, lesson.id]);
 

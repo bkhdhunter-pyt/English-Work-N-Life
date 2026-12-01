@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight, BookOpenText, Clock, Flame, GraduationCap, Library, MessageCircle, Plus } from "lucide-react";
 import { db } from "@/lib/db";
-import { dayKey, lastNDays, streak } from "@/lib/stats";
+import { dayKey, lastNDays } from "@/lib/stats";
 import { SCENARIOS } from "@/lib/scenarios";
 import { useGeminiReady } from "@/lib/api";
 import { useClientValue } from "@/hooks/useStored";
+import TreeCard from "@/components/TreeCard";
+import { streakWithFreeze } from "@/lib/xp";
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -47,6 +49,8 @@ export default function Home() {
         <p className="mt-1 text-muted">Mỗi ngày 15–20 phút shadowing đều đặn hiệu quả hơn nhiều so với học dồn.</p>
       </header>
 
+      <TreeCard />
+
       {gemini === false && (
         <Link href="/settings" className="block rounded-xl border border-warn/40 bg-warn/10 p-4 text-sm text-warn hover:bg-warn/15">
           Chưa cấu hình Gemini API key: Shadowing và Dictation vẫn dùng được, nhưng dịch câu, tra từ, AI coach và nói với AI cần key. Bấm để xem hướng dẫn →
@@ -56,7 +60,7 @@ export default function Home() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="card p-4">
           <Flame size={18} className="text-sun" />
-          <div className="mt-2 text-2xl font-bold">{streak(practiced, today)} ngày</div>
+          <div className="mt-2 text-2xl font-bold">{streakWithFreeze(practiced, today).days} ngày</div>
           <div className="text-xs text-muted">Chuỗi hiện tại</div>
         </div>
         <div className="card p-4">

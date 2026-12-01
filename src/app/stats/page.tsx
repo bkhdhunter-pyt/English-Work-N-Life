@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { BookOpenText, Clock, Flame, Library, MessageCircle, Trophy } from "lucide-react";
+import { BookOpenText, Clock, Flame, Library, MessageCircle, Sprout, Trophy } from "lucide-react";
 import { db } from "@/lib/db";
 import { dayKey, lastNDays, streak } from "@/lib/stats";
 import PracticeChart, { SERIES } from "@/components/PracticeChart";
+import { useXp } from "@/lib/xp-store";
+import { streakWithFreeze } from "@/lib/xp";
 
 function bestStreak(dates: string[]): number {
   const sorted = [...new Set(dates)].sort();
@@ -25,6 +27,7 @@ export default function StatsPage() {
   const lessonCount = useLiveQuery(() => db.lessons.count(), []) ?? 0;
   const convCount = useLiveQuery(() => db.conversations.filter((c) => !!c.summary).count(), []) ?? 0;
   const [range, setRange] = useState<7 | 30>(7);
+  const xp = useXp();
   const today = dayKey();
   const days = lastNDays(today, range);
   const practicedDates = [...new Set(rows.filter((r) => r.seconds >= 60).map((r) => r.date))];
@@ -33,7 +36,8 @@ export default function StatsPage() {
   const bySkill = SERIES.map((s) => ({ ...s, sec: rows.filter((r) => r.activity === s.key).reduce((a, r) => a + r.seconds, 0) }));
 
   const tiles = [
-    { icon: Flame, label: "Chuỗi ngày học", value: `${streak(practicedDates, today)} ngày`, tint: "text-sun" },
+    { icon: Sprout, label: "Cây tri thức", value: xp ? `Level ${xp.info.level} · ${xp.total.toLocaleString("vi-VN")} XP` : "—", tint: "text-good" },
+    { icon: Flame, label: "Chuỗi ngày học", value: `${streakWithFreeze(practicedDates, today).days} ngày`, tint: "text-sun" },
     { icon: Trophy, label: "Chuỗi dài nhất", value: `${bestStreak(practicedDates)} ngày`, tint: "text-sun" },
     { icon: Clock, label: "Hôm nay", value: fmtMin(todaySec), tint: "text-brand" },
     { icon: Clock, label: "Tổng thời gian", value: fmtMin(total), tint: "text-brand" },
@@ -74,6 +78,11 @@ export default function StatsPage() {
       </section>
 
       <section className="card p-5">
+        <h2 className="mb-4 font-semibold">XP mỗi ngày</h2>
+        <XpBars days={days} byDate={xp?.byDate ?? {}} />
+      </section>
+
+      <section className="card p-5">
         <h2 className="mb-4 font-semibold">Theo kỹ năng (toàn bộ)</h2>
         <div className="space-y-3">
           {bySkill.map((s) => (
@@ -87,6 +96,26 @@ export default function StatsPage() {
           ))}
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Single-series XP bars (one axis; minutes are charted separately above). */
+function XpBars({ days, byDate }: { days: string[]; byDate: Record<string, number> }) {
+  const max = Math.max(10, ...days.map((d) => byDate[d] ?? 0));
+  return (
+    <div className="flex h-32 items-end gap-1">
+      {days.map((d) => {
+        const v = byDate[d] ?? 0;
+        const [, m, dd] = d.split("-");
+        return (
+          <div key={d} className="group flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${Number(dd)}/${Number(m)}: ${v} XP`}>
+            <span className="text-[10px] tabular-nums text-muted opacity-0 group-hover:opacity-100">{v}</span>
+            <div className="w-full max-w-7 rounded-t bg-good/80 group-hover:bg-good" style={{ height: `${(v / max) * 100}%`, minHeight: v ? 3 : 0 }} />
+            {days.length <= 7 && <span className="text-[10px] text-muted">{`${Number(dd)}/${Number(m)}`}</span>}
+          </div>
+        );
+      })}
     </div>
   );
 }

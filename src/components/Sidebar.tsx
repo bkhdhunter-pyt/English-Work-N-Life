@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import TreeCard from "@/components/TreeCard";
 import { BarChart3, BookOpenText, Home, Library, Menu, MessageCircle, Settings, X } from "lucide-react";
 
 const NAV = [
@@ -56,7 +57,9 @@ export default function Sidebar() {
             </Link>
           ))}
         </nav>
-        <div className="mt-auto px-3 text-xs text-muted">Dữ liệu lưu trong trình duyệt này. Sao lưu ở mục Cài đặt.</div>
+        <Link href="/" className="mt-auto block" onClick={() => setOpen(false)} title="Cây tri thức">
+          <TreeCard variant="mini" />
+        </Link>
       </aside>
     </>
   );

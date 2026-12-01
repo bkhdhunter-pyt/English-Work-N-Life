@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/Sidebar";
+import XpToaster from "@/components/XpToaster";
 
 const ui = Be_Vietnam_Pro({
   variable: "--font-ui",
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex h-full min-h-screen font-sans">
         <Sidebar />
         <main className="min-w-0 flex-1 overflow-x-hidden">{children}</main>
+        <XpToaster />
       </body>
     </html>
   );

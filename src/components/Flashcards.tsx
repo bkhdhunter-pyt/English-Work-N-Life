@@ -6,6 +6,7 @@ import { db, type VocabCard } from "@/lib/db";
 import { review, type Grade } from "@/lib/srs";
 import { speak } from "@/lib/speech";
 import { usePracticeTimer } from "@/hooks/usePracticeTimer";
+import { awardXp } from "@/lib/xp-store";
 
 const GRADES: { g: Grade; label: string; cls: string }[] = [
   { g: 0, label: "Quên", cls: "border-bad/50 text-bad hover:bg-bad/10" },
@@ -36,8 +37,10 @@ export default function Flashcards({ queue: initial, onExit }: { queue: VocabCar
       await db.vocab.update(card.id, { ease: next.ease, interval: next.interval, reps: next.reps, lapses: next.lapses, due: next.due });
       setFlipped(false);
       setPos((p) => p + 1);
+      // 1 XP per 2 cards reviewed in this session
+      if ((pos + 1) % 2 === 0) void awardXp("vocab_review", 1);
     },
-    [card, ping],
+    [card, ping, pos],
   );
 
   useEffect(() => {
