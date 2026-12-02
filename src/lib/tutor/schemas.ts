@@ -50,6 +50,7 @@ export const SUMMARY_SCHEMA = {
     },
     phrases: { type: "array", items: phrase, maxItems: 6 },
     notes_suggested: { type: "array", items: { type: "string" }, maxItems: 5 },
+    model_answer: { type: ["string", "null"] },
   },
   required: ["score", "overall_vi", "strengths_vi", "recurring_mistakes", "phrases", "notes_suggested"],
 };

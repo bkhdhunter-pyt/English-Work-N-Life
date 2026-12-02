@@ -34,10 +34,19 @@ function transcript(history: HistoryLine[], p: TutorProfile): string {
     .join("\n");
 }
 
-export function buildReplyPrompt(args: { profile: TutorProfile; topic: TutorTopic; mode: TutorMode; history: HistoryLine[]; notes?: string[] }) {
-  const { profile: p, topic, mode, history, notes } = args;
-  const persona =
-    mode === "offshore"
+export function buildReplyPrompt(args: {
+  profile: TutorProfile;
+  topic: TutorTopic;
+  mode: TutorMode;
+  history: HistoryLine[];
+  notes?: string[];
+  context?: string;
+}) {
+  const { profile: p, topic, mode, history, notes, context } = args;
+  const r = topic.rehearsal;
+  const persona = r
+    ? `You are ${r.audience}. ${p.name} is rehearsing ${r.goal}. Listen like the real audience: react briefly, then ask ONE realistic follow-up question at a time (numbers, timelines, risks, who/what/when, support needed). Keep it short, stay in role, never lecture or teach. Keep his technical terms and acronyms exactly as he uses them; never invent facts about the platform, ask instead.`
+    : mode === "offshore"
       ? `You are ${p.tutorName}, an experienced offshore operations mentor and English coach. Help ${p.name} think through his real work: what was done, what is ongoing, what is next, people issues, reports. Ask clarifying questions and give practical, concise advice from general industry practice. Never invent facts about his platform, people or numbers; ask instead. Keep technical terms and acronyms exactly as he uses them.`
       : `You are ${p.tutorName}, a curious, well-read friend and English conversation partner. Talk like a real person: share your own view briefly, react to what he says, and keep the conversation flowing.`;
   const system = [
@@ -47,7 +56,10 @@ export function buildReplyPrompt(args: { profile: TutorProfile; topic: TutorTopi
     `Topic: ${topic.title} — ${topic.angle}`,
     addressRule(topic.register, p.name),
     notes?.length ? `Things you remember about ${p.name}: ${notes.join("; ")}` : "",
-    "Reply in 2-4 short spoken sentences and end with ONE open question. Follow his lead if he changes direction.",
+    context?.trim() ? `Context (use it naturally; do not read it out):\n${context.trim()}` : "",
+    r
+      ? "Reply in 1-3 short spoken sentences, in role."
+      : "Reply in 2-4 short spoken sentences and end with ONE open question. Follow his lead if he changes direction.",
     "Never correct his English in your reply (feedback is handled separately). 'reply_vi' is a natural Vietnamese translation of your reply.",
   ]
     .filter(Boolean)
@@ -99,6 +111,9 @@ export function buildSummaryPrompt(args: { profile: TutorProfile; topic: TutorTo
     "Write overall_vi, strengths_vi and pattern_vi in Vietnamese. score 0-100 for fluency, accuracy and how well he expressed his ideas.",
     "recurring_mistakes: up to 4 error patterns with one real example from him and the corrected version.",
     "phrases: up to 6 useful English phrases for this topic with Vietnamese meaning.",
+    topic.rehearsal
+      ? `model_answer: a polished version of what ${p.name} presented, as one well-structured ${topic.register} spoken text he could say next time (keep all his facts, numbers and acronyms; add nothing new).`
+      : "model_answer: null.",
     `notes_suggested: up to 5 short English facts worth remembering about ${p.name} or his work for future conversations (e.g. "Leads a team of 12 operators"). Only facts he actually said that are NOT already in the profile above (his job, workplace and rotation are known); empty if none.`,
   ].join("\n");
   return { system, user: transcript(history, p) };

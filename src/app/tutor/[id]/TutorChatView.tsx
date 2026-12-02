@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Cloud, Flag, Languages, Loader2, Mic, RotateCcw, Send, Sparkles, Square, Volume2 } from "lucide-react";
-import { db } from "@/lib/db";
+import { addVocab, db } from "@/lib/db";
 import { ApiError, postAi } from "@/lib/api";
 import { currentEngine, useEngine } from "@/lib/engine";
 import { speak, stopSpeaking } from "@/lib/speech";
@@ -16,6 +16,10 @@ import { openerFor, topicById } from "@/lib/tutor/topics";
 import { newMessageId, saveTutorSession } from "@/lib/tutor/sessions";
 import type { TurnFeedback, TutorMessage, TutorSession, TutorSummary, TutorTopic } from "@/lib/tutor/types";
 import { FeedbackChip, FeedbackPanel, PhraseList } from "@/components/tutor/FeedbackPanel";
+import NewsPicker from "@/components/tutor/NewsPicker";
+import { clampContext, notesForContext, recentWorkLog, workLogContext, workLogOpener } from "@/lib/tutor/context";
+import { dayKey } from "@/lib/stats";
+import type { TutorNote, WorkLogEntry } from "@/lib/tutor/types";
 
 const wordCount = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 
@@ -37,6 +41,11 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
   const ping = usePracticeTimer("speaking");
   const bottomRef = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
+  /** Tutor memory loaded with the session: saved notes (same mode) and the recent offshore work log. */
+  const [memory, setMemory] = useState<{ notes: string[]; workLog: string }>({ notes: [], workLog: "" });
+  /** Current news and rehearsals wait for the learner to pick a story / note key points first. */
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [keyPoints, setKeyPoints] = useState("");
 
   // Load the session once (opener for a brand-new one).
   useEffect(() => {
@@ -47,13 +56,29 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
       if (!s) return setSession(null);
       const custom = (await db.tutorTopics.toArray()) as unknown as TutorTopic[];
       const t = topicById(s.topicId, custom) ?? null;
+      const [notes, logs] = await Promise.all([
+        db.tutorNotes.toArray() as unknown as Promise<TutorNote[]>,
+        db.workLog.toArray() as unknown as Promise<WorkLogEntry[]>,
+      ]);
+      if (!alive) return;
+      const today = dayKey();
+      setMemory({
+        notes: notesForContext(notes, s.mode),
+        workLog: s.mode === "offshore" ? workLogContext(recentWorkLog(logs, today)) : "",
+      });
       setTopic(t);
       setSession(s);
       setSummary(s.summary ?? null);
       if (s.messages.length === 0 && t) {
-        const opener: TutorMessage = { id: newMessageId(), role: "tutor", text: openerFor(t, profile.name, s.createdAt) };
-        setMessages([opener]);
-        window.setTimeout(() => void speak(opener.text), 250);
+        if (t.id === "current-news" || t.rehearsal) {
+          setMessages([]);
+          setNeedsSetup(true);
+        } else {
+          const fromLog = t.id === "daily-ops" ? workLogOpener(logs, profile.name, today) : null;
+          const opener: TutorMessage = { id: newMessageId(), role: "tutor", text: fromLog ?? openerFor(t, profile.name, s.createdAt) };
+          setMessages([opener]);
+          window.setTimeout(() => void speak(opener.text), 250);
+        }
       } else {
         setMessages(s.messages);
       }
@@ -87,7 +112,14 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
       setBusy(true);
       setError(null);
       try {
-        const r = await postAi<{ reply: string; reply_vi: string }>("/api/tutor/reply", { profile, topic, mode: session.mode, history: history(msgs) });
+        const r = await postAi<{ reply: string; reply_vi: string }>("/api/tutor/reply", {
+          profile,
+          topic,
+          mode: session.mode,
+          history: history(msgs),
+          notes: memory.notes,
+          context: clampContext([session.context ?? "", memory.workLog ? `His recent work log:\n${memory.workLog}` : ""]),
+        });
         const tutorMsg: TutorMessage = { id: newMessageId(), role: "tutor", text: r.reply, vi: r.reply_vi };
         setMessages((cur) => [...cur, tutorMsg]);
         void speak(r.reply);
@@ -97,8 +129,18 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
         setBusy(false);
       }
     },
-    [profile, session, topic],
+    [profile, session, topic, memory],
   );
+
+  /** Start a news / rehearsal session once the learner has chosen a story or written key points. */
+  const beginWithContext = (context: string, openerText: string) => {
+    if (!session) return;
+    setSession({ ...session, context });
+    setNeedsSetup(false);
+    const opener: TutorMessage = { id: newMessageId(), role: "tutor", text: openerText };
+    setMessages([opener]);
+    void speak(openerText);
+  };
 
   const askFeedback = useCallback(
     async (msg: TutorMessage, previousTutorLine: string | undefined) => {
@@ -214,6 +256,35 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
 
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
+          {needsSetup && topic.id === "current-news" && (
+            <NewsPicker interests={profile.interests} name={profile.name} onPick={(ctx, opener) => beginWithContext(ctx, opener)} />
+          )}
+          {needsSetup && topic.rehearsal && (
+            <div className="card space-y-3 p-4">
+              <div className="font-semibold">{topic.title_vi}</div>
+              <p className="text-sm text-muted">
+                {profile.tutorName} sẽ đóng vai <b className="text-text">{topic.rehearsal.audience}</b> và hỏi lại như ngoài đời. Ghi nhanh ý chính bạn định nói (tuỳ
+                chọn, tiếng Anh hay tiếng Việt đều được), rồi bấm Bắt đầu và nói như thật.
+              </p>
+              <textarea
+                className="input h-28 text-sm"
+                placeholder={"- PSV-101 isolated for TAR\n- MoC for bypass still pending\n- PTW on hold, need approval by 14:00"}
+                value={keyPoints}
+                onChange={(e) => setKeyPoints(e.target.value)}
+              />
+              <button
+                className="btn-primary"
+                onClick={() =>
+                  beginWithContext(
+                    keyPoints.trim() ? `Key points he plans to cover:\n${keyPoints.trim().slice(0, 1200)}` : "",
+                    openerFor(topic, profile.name, session.createdAt),
+                  )
+                }
+              >
+                Bắt đầu diễn tập
+              </button>
+            </div>
+          )}
           {messages.map((m) =>
             m.role === "tutor" ? (
               <div key={m.id} className="flex gap-3">
@@ -302,7 +373,7 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
         </div>
       </div>
 
-      {!summary && (
+      {!summary && !needsSetup && (
         <footer className="border-t border-line bg-panel p-4">
           <div className="mx-auto max-w-3xl space-y-2">
             {rec.recording && <p className="text-sm italic text-muted">“{rec.interim || "Đang nghe…"}” · {rec.elapsed}s/60s</p>}
@@ -389,6 +460,7 @@ function SummaryCard({ summary, sessionXp, mode, sessionId }: { summary: TutorSu
           <PhraseList phrases={summary.phrases} />
         </div>
       )}
+      {summary.model_answer && <ModelAnswer text={summary.model_answer} />}
       {summary.notes_suggested.length > 0 && (
         <div>
           <div className="mb-1 text-sm font-semibold">Ghi chú để tutor nhớ lần sau</div>
@@ -423,6 +495,32 @@ function SummaryCard({ summary, sessionXp, mode, sessionId }: { summary: TutorSu
         <Link href="/tutor" className="btn-primary">
           Chọn chủ đề khác
         </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Rehearsals: the polished version of what he presented, to listen to and keep. */
+function ModelAnswer({ text }: { text: string }) {
+  const [saved, setSaved] = useState(false);
+  return (
+    <div className="space-y-2 rounded-xl border border-sun/40 bg-sun/5 p-3">
+      <div className="text-sm font-semibold text-sun">Bản hoàn chỉnh để nói lần sau</div>
+      <p className="whitespace-pre-line text-sm">{text}</p>
+      <div className="flex gap-2">
+        <button className="btn-ghost py-1.5" onClick={() => speak(text)}>
+          <Volume2 size={14} /> Nghe
+        </button>
+        <button
+          className="btn-ghost py-1.5"
+          disabled={saved}
+          onClick={async () => {
+            await addVocab({ text, kind: "sentence", meaning: "Bản hoàn chỉnh (E-Tutor diễn tập)", sourceTitle: "E-Tutor" });
+            setSaved(true);
+          }}
+        >
+          {saved ? <Check size={14} /> : null} {saved ? "Đã lưu" : "Lưu vào Từ vựng"}
+        </button>
       </div>
     </div>
   );

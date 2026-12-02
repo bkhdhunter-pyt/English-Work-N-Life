@@ -79,3 +79,35 @@ describe("buildSummaryPrompt", () => {
     expect(system).toMatch(/Vietnamese/);
   });
 });
+
+describe("context and rehearsals (phase 5)", () => {
+  it("adds a Context section only when context is given", async () => {
+    const { buildReplyPrompt } = await import("@/lib/tutor/prompts");
+    const withCtx = buildReplyPrompt({ profile: DEFAULT_PROFILE, topic: football, mode: "onshore", history, context: "News: Liverpool signed a new defender" });
+    expect(withCtx.system).toContain("Context");
+    expect(withCtx.system).toContain("Liverpool signed a new defender");
+    const without = buildReplyPrompt({ profile: DEFAULT_PROFILE, topic: football, mode: "onshore", history });
+    expect(without.system).not.toContain("Context:");
+  });
+
+  it("plays the real audience in a rehearsal", async () => {
+    const { REHEARSAL_TOPICS } = await import("@/lib/tutor/topics");
+    const { buildReplyPrompt, buildSummaryPrompt } = await import("@/lib/tutor/prompts");
+    expect(REHEARSAL_TOPICS).toHaveLength(3);
+    expect(REHEARSAL_TOPICS.every((t) => t.mode === "offshore" && t.rehearsal)).toBe(true);
+    const ids = new Set(DEFAULT_TOPICS.map((t) => t.id));
+    expect(REHEARSAL_TOPICS.some((t) => ids.has(t.id))).toBe(false);
+    const report = REHEARSAL_TOPICS.find((t) => t.id === "report-onshore")!;
+    const { system } = buildReplyPrompt({ profile: DEFAULT_PROFILE, topic: report, mode: "offshore", history });
+    expect(system).toContain(report.rehearsal!.audience);
+    expect(system).toMatch(/follow-up/);
+    expect(system).not.toMatch(/buddy/);
+    const summary = buildSummaryPrompt({ profile: DEFAULT_PROFILE, topic: report, mode: "offshore", history });
+    expect(summary.system).toContain("model_answer");
+  });
+
+  it("finds rehearsal topics by id", async () => {
+    const { topicById } = await import("@/lib/tutor/topics");
+    expect(topicById("morning-meeting")?.rehearsal).toBeDefined();
+  });
+});

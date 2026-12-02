@@ -4,7 +4,8 @@ import { useTutorProfile } from "@/lib/tutor/profile";
 import { hitchInfo } from "@/lib/tutor/mode";
 import { useClientValue } from "@/hooks/useStored";
 import { dayKey } from "@/lib/stats";
-import type { Strictness, TutorMode } from "@/lib/tutor/types";
+import type { NewsTopic, Strictness, TutorMode } from "@/lib/tutor/types";
+import { NEWS_TOPICS } from "@/lib/tutor/rss";
 
 const MODE_VI: Record<TutorMode, string> = { onshore: "Onshore (ở bờ)", offshore: "Offshore (trên giàn)" };
 const fmt = (key: string) => {
@@ -60,6 +61,29 @@ export default function ProfileSettings() {
         <span className="text-muted">Mục tiêu học</span>
         <textarea className="input h-16" value={p.goals_vi} onChange={(e) => update({ goals_vi: e.target.value })} />
       </label>
+
+      <div className="space-y-2 text-sm">
+        <div className="text-muted">Sở thích tin tức (chủ đề Current news)</div>
+        <div className="flex flex-wrap gap-2">
+          {NEWS_TOPICS.map((t) => {
+            const chosen: NewsTopic[] = p.interests ?? NEWS_TOPICS.map((x) => x.id);
+            const on = chosen.includes(t.id);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={`chip ${on ? "chip-on" : ""}`}
+                onClick={() => {
+                  const next = on ? chosen.filter((x) => x !== t.id) : [...chosen, t.id];
+                  update({ interests: next.length ? next : chosen });
+                }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <div className="space-y-2 rounded-xl bg-panel-2 p-3 text-sm">
         <div className="font-medium">Lịch hitch (tự đổi Onshore/Offshore)</div>

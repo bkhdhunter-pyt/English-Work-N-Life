@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Anchor, Briefcase, Home as HomeIcon, Plus, RotateCcw, Ship, X } from "lucide-react";
+import { Anchor, Briefcase, Home as HomeIcon, Mic2, NotebookPen, Plus, RotateCcw, Ship, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { useTutorProfile } from "@/lib/tutor/profile";
 import { currentMode, hitchInfo } from "@/lib/tutor/mode";
-import { DEFAULT_TOPICS, topicById } from "@/lib/tutor/topics";
+import { DEFAULT_TOPICS, REHEARSAL_TOPICS, topicById } from "@/lib/tutor/topics";
+import WorkLogPanel from "@/components/tutor/WorkLogPanel";
 import type { Register, TutorMode, TutorSession, TutorTopic } from "@/lib/tutor/types";
 import { useClientValue } from "@/hooks/useStored";
 import { dayKey } from "@/lib/stats";
@@ -31,6 +32,7 @@ export default function TutorPage() {
   const mode = today ? currentMode(profile, today) : "onshore";
   const info = today ? hitchInfo(profile, today) : null;
   const custom = (useLiveQuery(() => db.tutorTopics.toArray(), []) ?? []) as unknown as TutorTopic[];
+  const noteCount = useLiveQuery(() => db.tutorNotes.count(), []) ?? 0;
   const sessions = (useLiveQuery(() => db.tutorSessions.orderBy("updatedAt").reverse().limit(8).toArray(), []) ?? []) as unknown as TutorSession[];
   const [creating, setCreating] = useState(false);
 
@@ -90,6 +92,24 @@ export default function TutorPage() {
 
       {ready === false && <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-warn">{NO_AI_HINT}</p>}
 
+      {mode === "offshore" && today && <WorkLogPanel today={today} />}
+
+      {mode === "offshore" && (
+        <section>
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+            <Mic2 size={18} className="text-sun" /> Diễn tập trước ca
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {REHEARSAL_TOPICS.map((t) => (
+              <button key={t.id} disabled={ready === false} onClick={() => start(t)} className="card space-y-1.5 p-4 text-left transition-colors hover:border-sun/60 disabled:opacity-60">
+                <div className="font-semibold">{t.title_vi.replace("Diễn tập: ", "").replace(/^./, (c) => c.toUpperCase())}</div>
+                <div className="text-xs text-muted">Người nghe: {t.rehearsal?.audience.replace(/^the /, "")}</div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -112,6 +132,14 @@ export default function TutorPage() {
           ))}
         </div>
       </section>
+
+      <Link href="/tutor/notes" className="card flex items-center gap-3 p-4 hover:border-brand/60">
+        <NotebookPen size={18} className="text-brand" />
+        <span className="flex-1">
+          Ghi chú của {profile.tutorName} <span className="text-muted">({noteCount})</span>
+        </span>
+        <span className="text-xs text-muted">Xem, sửa, thêm những điều tutor nhớ về bạn →</span>
+      </Link>
 
       {sessions.length > 0 && (
         <section>

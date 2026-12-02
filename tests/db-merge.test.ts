@@ -76,3 +76,18 @@ describe("importAll merges another device's backup", () => {
     expect(JSON.parse(file).version).toBe(2);
   });
 });
+
+describe("E-Tutor memory in backups (phase 5)", () => {
+  it("round-trips the work log and tutor notes, keeping the newer log edit", async () => {
+    await db.workLog.put({ date: "2026-12-10", done: ["Isolated PSV-101"], ongoing: [], planned: ["Issue PTW"], updatedAt: 5 } as never);
+    await db.tutorNotes.put({ id: "note-1", mode: "onshore", text: "Supports Liverpool", createdAt: 1 } as never);
+    const file = await exportAll();
+    await db.delete();
+    await db.open();
+    await db.workLog.put({ date: "2026-12-10", done: ["old"], ongoing: [], planned: [], updatedAt: 1 } as never);
+    await importAll(file);
+    await importAll(file);
+    expect(((await db.workLog.get("2026-12-10")) as unknown as { done: string[] }).done).toEqual(["Isolated PSV-101"]);
+    expect((await db.tutorNotes.toArray()).map((n) => (n as unknown as { text: string }).text)).toEqual(["Supports Liverpool"]);
+  });
+});

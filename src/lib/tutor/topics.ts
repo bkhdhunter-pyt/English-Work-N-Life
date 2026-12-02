@@ -114,8 +114,51 @@ export const DEFAULT_TOPICS: TutorTopic[] = [
   },
 ];
 
+/** "Diễn tập trước ca": the tutor plays the real audience while Tùng rehearses what he is about to say. */
+export const REHEARSAL_TOPICS: TutorTopic[] = [
+  {
+    id: "morning-meeting",
+    mode: "offshore",
+    title: "Rehearse: morning meeting",
+    title_vi: "Diễn tập: họp sáng",
+    angle: "Daily update in the morning meeting: status, issues, plans for the day, help needed.",
+    register: "professional",
+    openers: ["Morning, {name}. Operations, you're up — what's the status this morning?"],
+    rehearsal: {
+      audience: "the OIM (Offshore Installation Manager) chairing the morning meeting with the department heads",
+      goal: "giving his operations update in the morning meeting",
+    },
+  },
+  {
+    id: "shift-handover",
+    mode: "offshore",
+    title: "Rehearse: shift handover",
+    title_vi: "Diễn tập: bàn giao ca",
+    angle: "Handover to the incoming supervisor: plant status, open permits, ongoing jobs, risks, what to watch.",
+    register: "professional",
+    openers: ["Hey {name}, I'm taking over from you. Walk me through it — what do I need to know?"],
+    rehearsal: {
+      audience: "the incoming shift supervisor taking over from him",
+      goal: "handing over the shift: plant status, open permits, ongoing jobs, risks",
+    },
+  },
+  {
+    id: "report-onshore",
+    mode: "offshore",
+    title: "Rehearse: report to onshore",
+    title_vi: "Diễn tập: báo cáo lên bờ",
+    angle: "Phone call or email to the onshore Operations Manager: what happened, impact, actions, support needed.",
+    register: "formal",
+    openers: ["Hello {name}, it's the Operations Manager here in town. Go ahead with your update."],
+    rehearsal: {
+      audience: "the onshore Operations Manager on a phone call",
+      goal: "reporting the platform situation to onshore management: what happened, impact, actions, support needed",
+    },
+  },
+];
+
 export const topicById = (id: string, custom: TutorTopic[] = []): TutorTopic | undefined =>
-  DEFAULT_TOPICS.find((t) => t.id === id) ?? custom.find((t) => t.id === id);
+  DEFAULT_TOPICS.find((t) => t.id === id) ?? REHEARSAL_TOPICS.find((t) => t.id === id) ?? custom.find((t) => t.id === id);
 
 export const openerFor = (topic: TutorTopic, name: string, seed = 0): string =>
   topic.openers[Math.abs(seed) % topic.openers.length].replaceAll("{name}", name);
