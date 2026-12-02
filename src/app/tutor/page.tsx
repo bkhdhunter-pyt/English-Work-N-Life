@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Anchor, Briefcase, Home as HomeIcon, Mic2, NotebookPen, Plus, RotateCcw, Ship, X } from "lucide-react";
+import { Anchor, Briefcase, Gauge, Home as HomeIcon, Mic2, NotebookPen, Plus, RotateCcw, Ship, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { useTutorProfile } from "@/lib/tutor/profile";
 import { currentMode, hitchInfo } from "@/lib/tutor/mode";
@@ -17,6 +17,7 @@ import { useEngine } from "@/lib/engine";
 import { NO_AI_HINT, useAiReady } from "@/lib/api";
 import TreeCard from "@/components/TreeCard";
 import { createTutorSession } from "@/lib/tutor/sessions";
+import { benchmarkDue } from "@/lib/tutor/benchmark";
 
 const MODE_LABEL: Record<TutorMode, string> = { onshore: "Onshore · ở bờ", offshore: "Offshore · trên giàn" };
 const ENGINE_LABEL = { auto: "Tự động", local: "Local (Gemma)", cloud: "Cloud (Gemini)" } as const;
@@ -33,6 +34,8 @@ export default function TutorPage() {
   const info = today ? hitchInfo(profile, today) : null;
   const custom = (useLiveQuery(() => db.tutorTopics.toArray(), []) ?? []) as unknown as TutorTopic[];
   const noteCount = useLiveQuery(() => db.tutorNotes.count(), []) ?? 0;
+  const benchDates = useLiveQuery(async () => (await db.benchmarks.toArray()).map((b) => b.date), []);
+  const benchDue = !!today && !!benchDates && benchmarkDue(profile, today, benchDates);
   const sessions = (useLiveQuery(() => db.tutorSessions.orderBy("updatedAt").reverse().limit(8).toArray(), []) ?? []) as unknown as TutorSession[];
   const [creating, setCreating] = useState(false);
 
@@ -92,6 +95,16 @@ export default function TutorPage() {
 
       {ready === false && <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-warn">{NO_AI_HINT}</p>}
 
+      {benchDue && (
+        <Link href="/tutor/benchmark" className="flex items-center gap-3 rounded-xl border border-sun/40 bg-sun/10 p-3 text-sm hover:border-sun">
+          <Gauge size={18} className="shrink-0 text-sun" />
+          <span className="flex-1">
+            {benchDates?.length ? "Đầu hitch rồi — ghi Benchmark 2 phút để đo tiến bộ." : "Ghi Benchmark 2 phút đầu tiên để có mốc đo tiến bộ."}
+          </span>
+          <span className="font-semibold text-sun">Ghi ngay →</span>
+        </Link>
+      )}
+
       {mode === "offshore" && today && <WorkLogPanel today={today} />}
 
       {mode === "offshore" && (
@@ -139,6 +152,14 @@ export default function TutorPage() {
           Ghi chú của {profile.tutorName} <span className="text-muted">({noteCount})</span>
         </span>
         <span className="text-xs text-muted">Xem, sửa, thêm những điều tutor nhớ về bạn →</span>
+      </Link>
+
+      <Link href="/tutor/benchmark" className="card flex items-center gap-3 p-4 hover:border-brand/60">
+        <Gauge size={18} className="text-sun" />
+        <span className="flex-1">
+          Benchmark 2 phút <span className="text-muted">({benchDates?.length ?? 0} lần)</span>
+        </span>
+        <span className="text-xs text-muted">Nói 2 phút cùng một đề, so tiến bộ qua từng hitch →</span>
       </Link>
 
       {sessions.length > 0 && (

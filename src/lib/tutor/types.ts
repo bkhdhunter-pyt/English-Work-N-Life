@@ -60,6 +60,31 @@ export interface TutorMessage {
   /** Best "Nói lại" accuracy for this message */
   retryBest?: number;
   retryRewarded?: boolean;
+  /** Measured from the microphone recording (spoken turns only) */
+  fluency?: FluencyMetrics;
+}
+
+/** Fluency of one spoken turn, measured on the device (no AI). */
+export interface FluencyMetrics {
+  words: number;
+  /** From the first to the last voiced moment, in seconds */
+  speechSeconds: number;
+  wpm: number;
+  /** Silences longer than 700 ms inside the speech */
+  pauseCount: number;
+  longestPause: number;
+  fillers: number;
+}
+
+/** Fluency over several turns (a session or a benchmark). */
+export interface FluencySummary {
+  turns: number;
+  words: number;
+  speechSeconds: number;
+  wpm: number;
+  pausesPerMin: number;
+  longestPause: number;
+  fillers: number;
 }
 
 export interface TutorSummary {
@@ -83,6 +108,8 @@ export interface TutorSession {
   /** Extra context for the tutor: chosen news story, rehearsal key points */
   context?: string;
   xpAwarded?: number;
+  /** Fluency over the spoken turns, set when the session is finished */
+  fluency?: FluencySummary | null;
   createdAt: number;
   updatedAt: number;
 }

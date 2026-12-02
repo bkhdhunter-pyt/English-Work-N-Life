@@ -6,6 +6,7 @@ import type { ChatMessage, ChatSummary, Scenario } from "@/lib/chat-types";
 import { newCard, type SrsState } from "@/lib/srs";
 import { dayKey, type Activity } from "@/lib/stats";
 import type { XpSource } from "@/lib/xp";
+import type { FluencySummary } from "@/lib/tutor/types";
 
 export type PracticeMode = "shadowing" | "dictation";
 
@@ -97,6 +98,18 @@ export interface TutorNoteRow {
   [k: string]: unknown;
 }
 
+/** A 2-minute benchmark recording; the audio stays on this device in `recordings` ("benchmark:<id>"). */
+export interface Benchmark {
+  id: string;
+  at: number;
+  /** Local calendar day YYYY-MM-DD */
+  date: string;
+  prompt: string;
+  transcript: string;
+  durationSec: number;
+  fluency: FluencySummary | null;
+}
+
 class AppDB extends Dexie {
   lessons!: Table<Lesson, string>;
   progress!: Table<LessonProgress, [string, string]>;
@@ -111,6 +124,7 @@ class AppDB extends Dexie {
   tutorSessions!: Table<TutorSessionRow, string>;
   workLog!: Table<WorkLogRow, string>;
   tutorNotes!: Table<TutorNoteRow, string>;
+  benchmarks!: Table<Benchmark, string>;
 
   constructor() {
     super("english-work-life");
@@ -131,6 +145,7 @@ class AppDB extends Dexie {
       workLog: "date",
       tutorNotes: "id, mode, createdAt",
     });
+    this.version(3).stores({ benchmarks: "id, date, at" });
   }
 }
 
@@ -199,12 +214,13 @@ const EXPORT_TABLES = [
   "tutorSessions",
   "workLog",
   "tutorNotes",
+  "benchmarks",
 ] as const;
 
 export async function exportAll(): Promise<string> {
   const data: Record<string, unknown[]> = {};
   for (const t of EXPORT_TABLES) data[t] = await db.table(t).toArray();
-  return JSON.stringify({ app: "english-work-life", version: 2, exportedAt: new Date().toISOString(), data });
+  return JSON.stringify({ app: "english-work-life", version: 3, exportedAt: new Date().toISOString(), data });
 }
 
 const rowsOf = <T,>(data: Record<string, unknown>, t: string): T[] => (Array.isArray(data[t]) ? (data[t] as T[]) : []);
@@ -212,7 +228,7 @@ const translated = (l: Lesson) => l.sentences.filter((s) => s.vi).length;
 const reviewed = (c: VocabCard) => c.reps + c.lapses;
 
 /**
- * Merge a backup (v1 or v2, possibly from another device) into this browser's data.
+ * Merge a backup (v1, v2 or v3, possibly from another device) into this browser's data.
  * Idempotent: restoring the same file twice changes nothing the second time.
  */
 export async function importAll(json: string): Promise<void> {
@@ -264,7 +280,7 @@ export async function importAll(json: string): Promise<void> {
       if (!cur || (w.updatedAt ?? 0) > (cur.updatedAt ?? 0)) await db.workLog.put(w);
     }
 
-    for (const t of ["scenarios", "xpEvents", "tutorTopics", "tutorSessions", "tutorNotes"] as const) {
+    for (const t of ["scenarios", "xpEvents", "tutorTopics", "tutorSessions", "tutorNotes", "benchmarks"] as const) {
       const rows = rowsOf<{ id: string }>(data, t).filter((r) => typeof r.id === "string");
       if (rows.length) await db.table(t).bulkPut(rows);
     }

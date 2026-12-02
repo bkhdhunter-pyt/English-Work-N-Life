@@ -1,9 +1,9 @@
 "use client";
 
-const TARGET_RATE = 16000;
+export const TARGET_RATE = 16000;
 
-/** Decode any recorded audio blob and re-encode as 16 kHz mono 16-bit WAV, returned as base64. */
-export async function blobToWavBase64(blob: Blob): Promise<string> {
+/** Decode any recorded audio blob to 16 kHz mono PCM. */
+export async function decodeToMono16k(blob: Blob): Promise<Float32Array> {
   const buf = await blob.arrayBuffer();
   const ctx = new AudioContext();
   const decoded = await ctx.decodeAudioData(buf);
@@ -15,7 +15,12 @@ export async function blobToWavBase64(blob: Blob): Promise<string> {
   src.connect(offline.destination);
   src.start();
   const rendered = await offline.startRendering();
-  const pcm = rendered.getChannelData(0);
+  return rendered.getChannelData(0);
+}
+
+/** Decode any recorded audio blob and re-encode as 16 kHz mono 16-bit WAV, returned as base64. */
+export async function blobToWavBase64(blob: Blob): Promise<string> {
+  const pcm = await decodeToMono16k(blob);
 
   const out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
   const str = (o: number, s: string) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));

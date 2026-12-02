@@ -73,7 +73,7 @@ describe("importAll merges another device's backup", () => {
     await db.open();
     await importAll(file);
     expect((await db.xpEvents.toArray()).map((e) => e.amount)).toEqual([5]);
-    expect(JSON.parse(file).version).toBe(2);
+    expect(JSON.parse(file).version).toBe(3);
   });
 });
 
@@ -89,5 +89,17 @@ describe("E-Tutor memory in backups (phase 5)", () => {
     await importAll(file);
     expect(((await db.workLog.get("2026-12-10")) as unknown as { done: string[] }).done).toEqual(["Isolated PSV-101"]);
     expect((await db.tutorNotes.toArray()).map((n) => (n as unknown as { text: string }).text)).toEqual(["Supports Liverpool"]);
+  });
+});
+
+describe("benchmarks in backups (phase 6)", () => {
+  it("round-trips a benchmark once, keeping its id", async () => {
+    await db.benchmarks.put({ id: "b1", at: 1, date: "2026-12-09", prompt: "p", transcript: "hello there", durationSec: 120, fluency: null });
+    const file = await exportAll();
+    await db.delete();
+    await db.open();
+    await importAll(file);
+    await importAll(file);
+    expect((await db.benchmarks.toArray()).map((b) => b.id)).toEqual(["b1"]);
   });
 });

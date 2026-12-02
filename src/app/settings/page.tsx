@@ -6,6 +6,7 @@ import { db, exportAll, importAll } from "@/lib/db";
 import { getStatus, refreshStatus, type ServerStatus } from "@/lib/api";
 import { useEngine } from "@/lib/engine";
 import ProfileSettings from "@/components/tutor/ProfileSettings";
+import AutoBackupSettings from "@/components/AutoBackupSettings";
 import type { Engine } from "@/lib/llm/types";
 
 const ENGINE_OPTIONS: { id: Engine; label: string; desc: string }[] = [
@@ -309,6 +310,8 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+
+      <AutoBackupSettings />
     </div>
   );
 }

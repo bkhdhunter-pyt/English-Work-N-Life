@@ -8,6 +8,8 @@ import { dayKey, lastNDays, streak } from "@/lib/stats";
 import PracticeChart, { SERIES } from "@/components/PracticeChart";
 import { useXp } from "@/lib/xp-store";
 import { streakWithFreeze } from "@/lib/xp";
+import FluencyTrend from "@/components/FluencyTrend";
+import type { FluencySummary } from "@/lib/tutor/types";
 
 function bestStreak(dates: string[]): number {
   const sorted = [...new Set(dates)].sort();
@@ -26,6 +28,15 @@ export default function StatsPage() {
   const vocabCount = useLiveQuery(() => db.vocab.count(), []) ?? 0;
   const lessonCount = useLiveQuery(() => db.lessons.count(), []) ?? 0;
   const convCount = useLiveQuery(() => db.conversations.filter((c) => !!c.summary).count(), []) ?? 0;
+  const fluencyPoints =
+    useLiveQuery(async () => {
+      const sessions = (await db.tutorSessions.toArray()) as unknown as { createdAt: number; fluency?: FluencySummary | null }[];
+      const benches = await db.benchmarks.toArray();
+      return [
+        ...sessions.flatMap((s) => (s.fluency ? [{ date: dayKey(new Date(s.createdAt)), summary: s.fluency }] : [])),
+        ...benches.flatMap((b) => (b.fluency ? [{ date: b.date, summary: b.fluency }] : [])),
+      ];
+    }, []) ?? [];
   const [range, setRange] = useState<7 | 30>(7);
   const xp = useXp();
   const today = dayKey();
@@ -80,6 +91,12 @@ export default function StatsPage() {
       <section className="card p-5">
         <h2 className="mb-4 font-semibold">XP mỗi ngày</h2>
         <XpBars days={days} byDate={xp?.byDate ?? {}} />
+      </section>
+
+      <section className="card p-5">
+        <h2 className="mb-1 font-semibold">Độ trôi chảy (8 tuần)</h2>
+        <p className="mb-4 text-xs text-muted">Từ các lượt nói bằng micro trong E-Tutor và Benchmark 2 phút.</p>
+        <FluencyTrend points={fluencyPoints} today={today} />
       </section>
 
       <section className="card p-5">

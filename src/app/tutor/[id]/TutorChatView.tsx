@@ -14,14 +14,20 @@ import { tutorRetryXp, tutorSessionXp, tutorTurnXp } from "@/lib/xp";
 import { useTutorProfile } from "@/lib/tutor/profile";
 import { openerFor, topicById } from "@/lib/tutor/topics";
 import { newMessageId, saveTutorSession } from "@/lib/tutor/sessions";
-import type { TurnFeedback, TutorMessage, TutorSession, TutorSummary, TutorTopic } from "@/lib/tutor/types";
+import type { FluencySummary, TurnFeedback, TutorMessage, TutorSession, TutorSummary, TutorTopic } from "@/lib/tutor/types";
 import { FeedbackChip, FeedbackPanel, PhraseList } from "@/components/tutor/FeedbackPanel";
 import NewsPicker from "@/components/tutor/NewsPicker";
 import { clampContext, notesForContext, recentWorkLog, workLogContext, workLogOpener } from "@/lib/tutor/context";
 import { dayKey } from "@/lib/stats";
+import { summarizeFluency } from "@/lib/fluency";
+import { measureFluency } from "@/lib/fluency-client";
+import FluencyStats from "@/components/tutor/FluencyStats";
 import type { TutorNote, WorkLogEntry } from "@/lib/tutor/types";
 
 const wordCount = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+
+/** Fluency over the spoken (microphone) turns so far; null when there are none. */
+const sessionFluency = (msgs: TutorMessage[]) => summarizeFluency(msgs.flatMap((m) => (m.role === "user" && m.fluency ? [m.fluency] : [])));
 
 export default function TutorChatView({ sessionId }: { sessionId: string }) {
   const [profile] = useTutorProfile();
@@ -97,7 +103,7 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
   // Persist every change.
   useEffect(() => {
     if (!loaded.current || !session) return;
-    void saveTutorSession({ ...session, messages, summary: summary ?? undefined });
+    void saveTutorSession({ ...session, messages, summary: summary ?? undefined, fluency: sessionFluency(messages) });
   }, [messages, summary, session]);
 
   useEffect(() => {
@@ -165,7 +171,7 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
     [profile, topic, sessionId],
   );
 
-  const send = (text: string) => {
+  const send = (text: string, audio?: Blob | null) => {
     const t = text.trim();
     if (!t || busy || summary) return;
     ping();
@@ -178,6 +184,11 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
     // Two independent calls: the reply never waits for (or fails with) the feedback.
     void askReply(next);
     void askFeedback(userMsg, lastTutor);
+    // Measured after sending so the reply never waits for it; failures just leave no metrics.
+    if (audio)
+      void measureFluency(audio, t).then((fluency) => {
+        if (fluency) setMessages((cur) => cur.map((m) => (m.id === userMsg.id ? { ...m, fluency } : m)));
+      });
   };
 
   const onMic = async () => {
@@ -188,7 +199,7 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
     }
     stopSpeaking();
     const r = await rec.start();
-    if (r.transcript) send(r.transcript);
+    if (r.transcript) send(r.transcript, r.blob);
   };
 
   const onRetryScored = (msg: TutorMessage, accuracy: number) => {
@@ -368,7 +379,7 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
               <Loader2 size={14} className="animate-spin" /> Đang tổng kết buổi nói…
             </div>
           )}
-          {summary && <SummaryCard summary={summary} sessionXp={sessionXp} mode={session.mode} sessionId={sessionId} />}
+          {summary && <SummaryCard summary={summary} sessionXp={sessionXp} mode={session.mode} sessionId={sessionId} fluency={sessionFluency(messages)} />}
           <div ref={bottomRef} />
         </div>
       </div>
@@ -412,7 +423,19 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
   );
 }
 
-function SummaryCard({ summary, sessionXp, mode, sessionId }: { summary: TutorSummary; sessionXp: number | null; mode: TutorSession["mode"]; sessionId: string }) {
+function SummaryCard({
+  summary,
+  sessionXp,
+  mode,
+  sessionId,
+  fluency,
+}: {
+  summary: TutorSummary;
+  sessionXp: number | null;
+  mode: TutorSession["mode"];
+  sessionId: string;
+  fluency: FluencySummary | null;
+}) {
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [savedNotes, setSavedNotes] = useState(false);
   const saveNotes = async () => {
@@ -431,6 +454,7 @@ function SummaryCard({ summary, sessionXp, mode, sessionId }: { summary: TutorSu
       </div>
       {sessionXp !== null && <p className="text-sm text-good">+{sessionXp} XP trong buổi này</p>}
       <p>{summary.overall_vi}</p>
+      {fluency && <FluencyStats value={fluency} />}
       {summary.strengths_vi.length > 0 && (
         <div>
           <div className="mb-1 text-sm font-semibold text-good">Điểm mạnh</div>

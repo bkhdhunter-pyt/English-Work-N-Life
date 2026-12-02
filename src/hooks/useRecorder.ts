@@ -48,10 +48,18 @@ export interface RecorderOptions {
   /** Auto-stop after this much silence once speech was heard (default 1800 ms). */
   silenceMs?: number;
   lang?: string;
+  /** Restart speech recognition when the browser ends it during a long pause, instead of stopping the recording. */
+  keepListening?: boolean;
 }
 
 /** Records the microphone (for playback) and runs browser speech recognition (for scoring) in parallel. */
-export function useRecorder({ autoStop = true, lang = "en-US", maxSeconds = MAX_RECORD_SECONDS, silenceMs = SILENCE_STOP_MS }: RecorderOptions = {}) {
+export function useRecorder({
+  autoStop = true,
+  lang = "en-US",
+  maxSeconds = MAX_RECORD_SECONDS,
+  silenceMs = SILENCE_STOP_MS,
+  keepListening = false,
+}: RecorderOptions = {}) {
   const media = useClientValue(
     () => !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined",
     true,
@@ -190,6 +198,19 @@ export function useRecorder({ autoStop = true, lang = "en-US", maxSeconds = MAX_
       };
       recog.onend = () => {
         recogRef.current = null;
+        if (keepListening && pendingRef.current.speech && mediaRef.current?.state === "recording") {
+          // Long pause: the browser gave up listening, but the speaker hasn't finished.
+          // Keep words still pending as interim; the new recognition session starts from scratch.
+          finalRef.current += " " + interimRef.current;
+          interimRef.current = "";
+          try {
+            recog.start();
+            recogRef.current = recog;
+            return;
+          } catch {
+            /* fall through and stop */
+          }
+        }
         if (pendingRef.current.speech) {
           pendingRef.current.speech = false;
           // Recognition ended on its own (long silence): stop recording too.
@@ -214,7 +235,7 @@ export function useRecorder({ autoStop = true, lang = "en-US", maxSeconds = MAX_
     }, 250);
 
     return result;
-  }, [autoStop, lang, settle, media, maxSeconds, silenceMs]);
+  }, [autoStop, lang, settle, media, maxSeconds, silenceMs, keepListening]);
 
   useEffect(
     () => () => {
