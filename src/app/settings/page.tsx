@@ -5,6 +5,7 @@ import { CheckCircle2, Download, Loader2, RefreshCw, Trash2, Upload, Volume2, XC
 import { db, exportAll, importAll } from "@/lib/db";
 import { getStatus, refreshStatus, type ServerStatus } from "@/lib/api";
 import { useEngine } from "@/lib/engine";
+import ProfileSettings from "@/components/tutor/ProfileSettings";
 import type { Engine } from "@/lib/llm/types";
 
 const ENGINE_OPTIONS: { id: Engine; label: string; desc: string }[] = [
@@ -169,6 +170,8 @@ export default function SettingsPage() {
           <p className="mt-2">AI coach chấm phát âm luôn dùng Gemini vì cần nghe file ghi âm. Trên bản Vercel (điện thoại) chỉ có Cloud.</p>
         </details>
       </section>
+
+      <ProfileSettings />
 
       <section className="card space-y-3 p-5">
         <h2 className="font-semibold">Gemini AI (Cloud)</h2>

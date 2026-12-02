@@ -69,6 +69,9 @@ export async function generateGeminiJson<T>({ tier = "fast", system, parts, sche
       throw new LlmError("FAILED", "Máy chủ Gemini đang quá tải. Thử lại sau ít phút.", "cloud");
     }
     const msg = e instanceof Error ? e.message : String(e);
+    if (/fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|network/i.test(msg)) {
+      throw new LlmError("FAILED", "Không kết nối được tới Gemini (kiểm tra Internet). Có thể chọn engine Tự động hoặc Local để dùng Gemma trên máy.", "cloud");
+    }
     throw new LlmError("FAILED", `Gemini lỗi: ${msg.slice(0, 200)}`, "cloud");
   }
 }

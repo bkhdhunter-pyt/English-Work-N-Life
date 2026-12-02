@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import TreeCard from "@/components/TreeCard";
-import { BarChart3, BookOpenText, Home, Library, Menu, MessageCircle, Settings, X } from "lucide-react";
+import { BarChart3, BookOpenText, GraduationCap, Home, Library, Menu, MessageCircle, Settings, X } from "lucide-react";
 
 const NAV = [
   { href: "/", label: "Trang chủ", icon: Home },
+  { href: "/tutor", label: "E-Tutor", icon: GraduationCap },
   { href: "/library", label: "Thư viện bài học", icon: Library },
   { href: "/speaking", label: "Nói với AI", icon: MessageCircle },
   { href: "/vocab", label: "Từ vựng", icon: BookOpenText },

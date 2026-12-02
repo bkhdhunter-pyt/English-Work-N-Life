@@ -43,11 +43,15 @@ export interface RecordingResult {
 export interface RecorderOptions {
   /** Stop automatically after this much silence once speech was heard. Default true. */
   autoStop?: boolean;
+  /** Hard stop after this many seconds (default 30). */
+  maxSeconds?: number;
+  /** Auto-stop after this much silence once speech was heard (default 1800 ms). */
+  silenceMs?: number;
   lang?: string;
 }
 
 /** Records the microphone (for playback) and runs browser speech recognition (for scoring) in parallel. */
-export function useRecorder({ autoStop = true, lang = "en-US" }: RecorderOptions = {}) {
+export function useRecorder({ autoStop = true, lang = "en-US", maxSeconds = MAX_RECORD_SECONDS, silenceMs = SILENCE_STOP_MS }: RecorderOptions = {}) {
   const media = useClientValue(
     () => !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined",
     true,
@@ -177,7 +181,7 @@ export function useRecorder({ autoStop = true, lang = "en-US" }: RecorderOptions
         setInterim((finalRef.current + " " + interimText).trim());
         if (autoStop) {
           if (silenceRef.current) window.clearTimeout(silenceRef.current);
-          silenceRef.current = window.setTimeout(() => stopRef.current(), SILENCE_STOP_MS);
+          silenceRef.current = window.setTimeout(() => stopRef.current(), silenceMs);
         }
       };
       recog.onerror = (e) => {
@@ -206,11 +210,11 @@ export function useRecorder({ autoStop = true, lang = "en-US" }: RecorderOptions
     tickRef.current = window.setInterval(() => {
       const s = Math.floor((Date.now() - t0) / 1000);
       setElapsed(s);
-      if (s >= MAX_RECORD_SECONDS) stopRef.current();
+      if (s >= maxSeconds) stopRef.current();
     }, 250);
 
     return result;
-  }, [autoStop, lang, settle, media]);
+  }, [autoStop, lang, settle, media, maxSeconds, silenceMs]);
 
   useEffect(
     () => () => {

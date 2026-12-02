@@ -120,3 +120,25 @@ describe("scoreRewards (achievement and real improvement only)", () => {
     expect(scoreRewards("dictation", undefined, 95, true)).toEqual([]);
   });
 });
+
+describe("tutor XP", () => {
+  it("rewards meaningful turns, more for great ones", async () => {
+    const { tutorTurnXp } = await import("@/lib/xp");
+    expect(tutorTurnXp(4, "great")).toBe(0);
+    expect(tutorTurnXp(5, "good")).toBe(2);
+    expect(tutorTurnXp(8, "great")).toBe(3);
+    expect(tutorTurnXp(8, null)).toBe(2);
+  });
+  it("rewards a successful retry only once per message", async () => {
+    const { tutorRetryXp } = await import("@/lib/xp");
+    expect(tutorRetryXp(90, false)).toBe(3);
+    expect(tutorRetryXp(90, true)).toBe(0);
+    expect(tutorRetryXp(80, false)).toBe(0);
+  });
+  it("rewards finished sessions of 6+ turns, more for a high score", async () => {
+    const { tutorSessionXp } = await import("@/lib/xp");
+    expect(tutorSessionXp(5, 95)).toBe(0);
+    expect(tutorSessionXp(6, 70)).toBe(15);
+    expect(tutorSessionXp(6, 80)).toBe(25);
+  });
+});

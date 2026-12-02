@@ -141,3 +141,20 @@ export function scoreRewards(
   }
   return out;
 }
+
+/** XP for one E-Tutor turn: only meaningful turns (5+ words) count; a "great" turn earns 1 more. */
+export function tutorTurnXp(words: number, verdict: "great" | "good" | "fix" | null): number {
+  if (words < 5) return 0;
+  return 2 + (verdict === "great" ? 1 : 0);
+}
+
+/** XP for "Nói lại": 85%+ and only the first success for that message. */
+export function tutorRetryXp(accuracy: number, alreadyRewarded: boolean): number {
+  return accuracy >= 85 && !alreadyRewarded ? 3 : 0;
+}
+
+/** XP for finishing an E-Tutor session with 6+ meaningful turns; 10 more for a summary score of 80+. */
+export function tutorSessionXp(meaningfulTurns: number, score: number): number {
+  if (meaningfulTurns < 6) return 0;
+  return 15 + (score >= 80 ? 10 : 0);
+}
