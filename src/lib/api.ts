@@ -28,6 +28,8 @@ export interface ServerStatus {
   fastModel: string;
   local?: { up: boolean; model: string | null; models: string[]; baseUrl: string };
   tts?: { up: boolean; voices: number };
+  /** Local Whisper speech-to-text (in the Kokoro server) */
+  stt?: { up: boolean; model: string | null };
 }
 
 /** POST to an AI route, attaching the learner's engine choice. */

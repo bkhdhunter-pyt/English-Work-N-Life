@@ -33,6 +33,38 @@ export function sanitizeForTts(text: string, max = 600): string {
   return end > 0 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, "");
 }
 
+const ABBREVIATIONS = /^(?:mr|mrs|ms|dr|st|vs|etc|approx|no|fig|jr|sr|prof|e\.g|i\.e)\.$/i;
+const MIN_WORDS = 4;
+
+/**
+ * Split text into sentences for reading aloud one at a time. Does not split decimals ("3.5"),
+ * abbreviations ("Mr.", "e.g.", "U.K.") or before a lowercase word; pieces under 4 words join a neighbour.
+ */
+export function splitSentences(text: string): string[] {
+  const tokens = squash(text).split(" ").filter(Boolean);
+  const pieces: string[] = [];
+  let current: string[] = [];
+  tokens.forEach((tok, i) => {
+    current.push(tok);
+    const next = tokens[i + 1];
+    const core = tok.replace(/["'”’)\]]+$/, "");
+    const ends = /[.!?]$/.test(core) && !ABBREVIATIONS.test(core.replace(/^["'“‘(]+/, "")) && !/\.\w+\.$/.test(core);
+    if (ends && next && /^["'“‘(]*[A-Z0-9]/.test(next)) {
+      pieces.push(current.join(" "));
+      current = [];
+    }
+  });
+  if (current.length) pieces.push(current.join(" "));
+
+  const words = (s: string) => s.split(" ").length;
+  const out: string[] = [];
+  for (const p of pieces) {
+    if (out.length && (words(p) < MIN_WORDS || words(out[out.length - 1]) < MIN_WORDS)) out[out.length - 1] += " " + p;
+    else out.push(p);
+  }
+  return out;
+}
+
 /** Small least-recently-used cache; `onEvict` lets callers free resources (e.g. revoke object URLs). */
 export class LruCache<V> {
   private map = new Map<string, V>();

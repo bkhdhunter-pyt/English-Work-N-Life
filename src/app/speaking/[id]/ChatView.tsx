@@ -360,6 +360,7 @@ export default function ChatView({ scenarioId }: { scenarioId: string }) {
               </div>
             )}
             {rec.recording && <p className="text-sm italic text-muted">“{rec.interim || "Đang nghe…"}”</p>}
+            {rec.transcribing && <p className="text-sm italic text-muted">Đang nhận dạng bằng Whisper trên máy…</p>}
             {rec.error && <p className="text-sm text-bad">{rec.error}</p>}
             <form
               className="flex items-center gap-2"

@@ -1,6 +1,6 @@
 "use client";
 
-import { LruCache, ttsCacheKey, type TtsEngine } from "@/lib/tts-core";
+import { LruCache, splitSentences, ttsCacheKey, type TtsEngine } from "@/lib/tts-core";
 
 /** Fired once per page session when Kokoro can't be used and the browser voice takes over. */
 export const TTS_FALLBACK_EVENT = "ewl-tts-fallback";
@@ -14,6 +14,8 @@ let kokoroDownUntil = 0;
 let announced = false;
 let cache = new LruCache<string>(50, (url) => URL.revokeObjectURL(url));
 let lastSource: "kokoro" | "browser" | null = null;
+/** Ends the sentence that is playing when it is stopped, so `speakVia` callers are not left waiting. */
+let endPlayback: (() => void) | null = null;
 
 /** Which voice read the most recent sentence (for the Settings status line). */
 export const lastTtsSource = () => lastSource;
@@ -26,6 +28,8 @@ function stopCurrent() {
     audio.onerror = null;
     audio.pause();
   }
+  endPlayback?.();
+  endPlayback = null;
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
 }
 
@@ -49,6 +53,7 @@ function play(url: string, mine: number): Promise<void> {
   audio ??= new Audio();
   const el = audio;
   return new Promise<void>((resolve, reject) => {
+    endPlayback = resolve;
     el.onended = () => resolve();
     el.onerror = () => reject(new Error("audio playback failed"));
     el.src = url;
@@ -59,8 +64,8 @@ function play(url: string, mine: number): Promise<void> {
 export interface SpeakOptions {
   voice: string;
   speed: number;
-  /** Reads the text with the browser voice (speechSynthesis). */
-  browser: () => Promise<void>;
+  /** Reads text with the browser voice (speechSynthesis): the whole text, or `rest` when Kokoro failed part-way. */
+  browser: (rest?: string) => Promise<void>;
 }
 
 /**
@@ -76,11 +81,25 @@ export async function speakVia(engine: TtsEngine, text: string, opts: SpeakOptio
   }
   const ctrl = new AbortController();
   controller = ctrl;
+  const sentences = splitSentences(text);
+  if (sentences.length === 0) return;
+  // Load sentence i+1 while sentence i plays, so the first one starts as soon as it is ready.
+  const load = (i: number) => {
+    const p = kokoroUrl(sentences[i], opts.voice, opts.speed, ctrl.signal);
+    p.catch(() => {});
+    return p;
+  };
+  let pending = load(0);
+  let i = 0;
   try {
-    const url = await kokoroUrl(text, opts.voice, opts.speed, ctrl.signal);
-    if (mine !== session) return;
-    lastSource = "kokoro";
-    await play(url, mine);
+    for (; i < sentences.length; i++) {
+      const url = await pending;
+      if (mine !== session) return;
+      if (i + 1 < sentences.length) pending = load(i + 1);
+      lastSource = "kokoro";
+      await play(url, mine);
+      if (mine !== session) return;
+    }
   } catch (e) {
     if (mine !== session || (e as Error)?.name === "AbortError") return;
     kokoroDownUntil = Date.now() + DOWN_RETRY_MS;
@@ -89,7 +108,7 @@ export async function speakVia(engine: TtsEngine, text: string, opts: SpeakOptio
       window.dispatchEvent(new CustomEvent(TTS_FALLBACK_EVENT, { detail: String((e as Error)?.message ?? e) }));
     }
     lastSource = "browser";
-    return opts.browser();
+    return i === 0 ? opts.browser() : opts.browser(sentences.slice(i).join(" "));
   } finally {
     if (controller === ctrl) controller = null;
   }
@@ -109,5 +128,6 @@ export function __resetTts(): void {
   kokoroDownUntil = 0;
   announced = false;
   lastSource = null;
+  endPlayback = null;
   cache = new LruCache<string>(50, (url) => URL.revokeObjectURL(url));
 }

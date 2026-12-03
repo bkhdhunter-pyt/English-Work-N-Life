@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeSignal, countFillers, fluencyMetrics, summarizeFluency, weeklyFluency, wordCount } from "@/lib/fluency";
+import { analyzeSignal, analyzeWords, countFillers, fluencyMetrics, summarizeFluency, weeklyFluency, wordCount } from "@/lib/fluency";
 
 const RATE = 16000;
 const tone = (sec: number, amp = 0.3) => Float32Array.from({ length: Math.round(sec * RATE) }, (_, i) => amp * Math.sin((2 * Math.PI * 220 * i) / RATE));
@@ -100,5 +100,18 @@ describe("summaries", () => {
     expect(w[2]).toMatchObject({ wpm: 120, pausesPerMin: 2, count: 2 });
     expect(w[1]).toMatchObject({ wpm: null, pausesPerMin: null, count: 0 });
     expect(w[0]).toMatchObject({ wpm: 90, count: 1 });
+  });
+});
+
+describe("analyzeWords (Whisper word timestamps)", () => {
+  const w = (s: number, e: number) => ({ word: "x", start: s, end: e });
+  it("speech runs from the first word to the last; gaps over 0.7 s are pauses", () => {
+    expect(analyzeWords([w(0.5, 0.9), w(1.0, 1.4), w(2.5, 2.9), w(3.0, 3.3)])).toEqual({ speechSeconds: 2.8, pauseCount: 1, longestPause: 1.1, pauseSeconds: 1.1 });
+  });
+  it("no words means no speech", () => {
+    expect(analyzeWords([])).toEqual({ speechSeconds: 0, pauseCount: 0, longestPause: 0, pauseSeconds: 0 });
+  });
+  it("tolerates overlapping or out-of-order timestamps", () => {
+    expect(analyzeWords([w(1.0, 1.5), w(0.2, 0.6), w(1.4, 2.0)])).toEqual({ speechSeconds: 1.8, pauseCount: 0, longestPause: 0, pauseSeconds: 0 });
   });
 });

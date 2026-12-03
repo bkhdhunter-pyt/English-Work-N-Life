@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kokoroVoiceFor, LruCache, sanitizeForTts, ttsCacheKey } from "@/lib/tts-core";
+import { kokoroVoiceFor, LruCache, sanitizeForTts, splitSentences, ttsCacheKey } from "@/lib/tts-core";
 
 describe("kokoroVoiceFor", () => {
   it.each([
@@ -50,5 +50,25 @@ describe("LruCache", () => {
     expect(c.get("b")).toBeUndefined();
     c.clear();
     expect(evicted.sort()).toEqual(["A", "B", "C"]);
+  });
+});
+
+describe("splitSentences", () => {
+  it("splits on sentence ends", () => {
+    expect(splitSentences("Liverpool is a great choice. Did Salah score twice?")).toEqual(["Liverpool is a great choice.", "Did Salah score twice?"]);
+  });
+  it("does not split decimals, e.g. or abbreviations, and merges short pieces backwards", () => {
+    expect(splitSentences("Pressure was 3.5 bar, e.g. normal. OK.")).toEqual(["Pressure was 3.5 bar, e.g. normal. OK."]);
+    expect(splitSentences("Mr. Smith flew to the U.K. last week. He loved the food there.")).toEqual(["Mr. Smith flew to the U.K. last week.", "He loved the food there."]);
+  });
+  it("merges a short first piece into the next one", () => {
+    expect(splitSentences("Nice! What happened next?")).toEqual(["Nice! What happened next?"]);
+  });
+  it("keeps closing quotes with their sentence", () => {
+    expect(splitSentences('He said "stop the pump now." Then we waited for the call.')).toEqual(['He said "stop the pump now."', "Then we waited for the call."]);
+  });
+  it("handles empty text and text without punctuation", () => {
+    expect(splitSentences("  ")).toEqual([]);
+    expect(splitSentences("no punctuation here at all")).toEqual(["no punctuation here at all"]);
   });
 });

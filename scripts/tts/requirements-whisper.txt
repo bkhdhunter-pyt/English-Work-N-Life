@@ -1,0 +1,3 @@
+# Optional local speech-to-text (installed by setup.ps1 -Whisper)
+faster-whisper>=1.1
+python-multipart>=0.0.9

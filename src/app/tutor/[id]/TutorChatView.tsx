@@ -171,7 +171,7 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
     [profile, topic, sessionId],
   );
 
-  const send = (text: string, audio?: Blob | null) => {
+  const send = (text: string, audio?: Blob | null, words?: { start: number; end: number }[]) => {
     const t = text.trim();
     if (!t || busy || summary) return;
     ping();
@@ -186,7 +186,7 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
     void askFeedback(userMsg, lastTutor);
     // Measured after sending so the reply never waits for it; failures just leave no metrics.
     if (audio)
-      void measureFluency(audio, t).then((fluency) => {
+      void measureFluency(audio, t, words).then((fluency) => {
         if (fluency) setMessages((cur) => cur.map((m) => (m.id === userMsg.id ? { ...m, fluency } : m)));
       });
   };
@@ -199,7 +199,7 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
     }
     stopSpeaking();
     const r = await rec.start();
-    if (r.transcript) send(r.transcript, r.blob);
+    if (r.transcript) send(r.transcript, r.blob, r.words);
   };
 
   const onRetryScored = (msg: TutorMessage, accuracy: number) => {
@@ -388,6 +388,7 @@ export default function TutorChatView({ sessionId }: { sessionId: string }) {
         <footer className="border-t border-line bg-panel p-4">
           <div className="mx-auto max-w-3xl space-y-2">
             {rec.recording && <p className="text-sm italic text-muted">“{rec.interim || "Đang nghe…"}” · {rec.elapsed}s/60s</p>}
+            {rec.transcribing && <p className="text-sm italic text-muted">Đang nhận dạng bằng Whisper trên máy…</p>}
             {rec.error && <p className="text-sm text-bad">{rec.error}</p>}
             <form
               className="flex items-center gap-2"

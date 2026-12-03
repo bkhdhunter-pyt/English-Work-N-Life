@@ -27,3 +27,21 @@ export function ttsDown(): Response {
     { status: 503 },
   );
 }
+
+/** Local Whisper speech-to-text lives in the same Python server (scripts/tts/kokoro_server.py). */
+export const STT_TIMEOUT_MS = 90_000;
+
+/** Cached 30 s: is local Whisper installed and its model downloaded. */
+export const sttStatus = createLocalStatus(async () => {
+  try {
+    const res = await fetch(`${TTS_BASE_URL.replace(/\/v1$/, "")}/health`, { signal: AbortSignal.timeout(1_500), cache: "no-store" });
+    const json = (await res.json()) as { stt?: { ready?: boolean; model?: string | null } };
+    return json.stt?.ready ? { up: true, model: json.stt.model ?? undefined } : { up: false };
+  } catch {
+    return { up: false };
+  }
+});
+
+export function sttDown(): Response {
+  return Response.json({ error: "Whisper trên máy chưa sẵn sàng.", code: "STT_DOWN" }, { status: 503 });
+}

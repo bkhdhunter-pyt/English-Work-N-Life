@@ -127,4 +127,43 @@ describe("speakVia", () => {
     expect(FakeAudio.all[0].paused).toBe(true);
     expect(cancel).toHaveBeenCalled();
   });
+
+  it("reads Kokoro sentence by sentence, loading the next one while the first plays", async () => {
+    const done = speakVia("auto", "Liverpool is a great choice. Did Salah score twice last night?", opts());
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse((c[1] as RequestInit).body as string).text);
+    expect(bodies).toEqual(["Liverpool is a great choice.", "Did Salah score twice last night?"]);
+    const audio = FakeAudio.all[0];
+    const firstSrc = audio.src;
+    audio.finish();
+    await flush();
+    expect(audio.src).not.toBe(firstSrc);
+    expect(audio.paused).toBe(false);
+    audio.finish();
+    await done;
+  });
+
+  it("stopAll drops the sentences still waiting", async () => {
+    const done = speakVia("auto", "Liverpool is a great choice. Did Salah score twice last night?", opts());
+    await flush();
+    const audio = FakeAudio.all[0];
+    const firstSrc = audio.src;
+    stopAll();
+    audio.finish();
+    await done;
+    expect(audio.src).toBe(firstSrc);
+  });
+
+  it("if Kokoro fails after the first sentence, the browser voice reads the rest", async () => {
+    let n = 0;
+    fetchMock.mockImplementation(async () => (n++ === 0 ? wav() : new Response("{}", { status: 503 })));
+    const o = opts();
+    const done = speakVia("auto", "Liverpool is a great choice. Did Salah score twice last night?", o);
+    await flush();
+    FakeAudio.all[0].finish();
+    await done;
+    expect(o.browser).toHaveBeenCalledWith("Did Salah score twice last night?");
+  });
 });
+

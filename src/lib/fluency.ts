@@ -75,6 +75,26 @@ export function analyzeSignal(pcm: Float32Array, sampleRate: number): SignalStat
   return { speechSeconds: round1((last - first + 1) * FRAME_SEC), pauseCount, longestPause: round1(longest), pauseSeconds: round1(total) };
 }
 
+/** Speech time and pauses from word timestamps (local Whisper): more exact than loudness, and ignores background noise. */
+export function analyzeWords(words: { start: number; end: number }[]): SignalStats {
+  const sorted = words.filter((w) => w.end >= w.start).sort((a, b) => a.start - b.start);
+  if (sorted.length === 0) return NONE;
+  let pauseCount = 0;
+  let longest = 0;
+  let total = 0;
+  let reached = sorted[0].end;
+  for (const w of sorted.slice(1)) {
+    const gap = w.start - reached;
+    if (gap > PAUSE_SEC) {
+      pauseCount++;
+      total += gap;
+      longest = Math.max(longest, gap);
+    }
+    reached = Math.max(reached, w.end);
+  }
+  return { speechSeconds: round1(reached - sorted[0].start), pauseCount, longestPause: round1(longest), pauseSeconds: round1(total) };
+}
+
 const FILLERS = /\b(?:um+|uh+|erm|er|hmm+|you know|i mean)\b/gi;
 
 /** Filler words in a transcript. "like" is left out: too often a real word ("I like football"). */

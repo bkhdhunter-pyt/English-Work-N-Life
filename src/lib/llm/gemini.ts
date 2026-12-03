@@ -1,9 +1,11 @@
 import { GoogleGenAI } from "@google/genai";
-import { callWithFallback, createModelHealth, isOverloadError, isQuotaError, isTimeoutError } from "@/lib/retry";
+import { callWithHedge, createModelHealth, isOverloadError, isQuotaError, isTimeoutError } from "@/lib/retry";
 import { LlmError, type JsonRequest, type LlmProvider, type LlmTier } from "./types";
 
 const REQUEST_TIMEOUT_MS = 45_000;
-/** Shared across requests in this server process: models that just failed are skipped for 2 minutes. */
+/** No answer after this long → also ask the next model and take whichever answers first. */
+const HEDGE_MS = { main: 6000, fast: 4000 } as const;
+/** Shared across requests in this server process: models that just failed are skipped for a while (overloaded: 10 minutes). */
 const health = createModelHealth();
 
 export type GeminiTier = LlmTier;
@@ -45,22 +47,23 @@ export async function generateGeminiJson<T>({ tier = "fast", system, parts, sche
   const ai = getClient();
   const contents = [{ role: "user", parts: parts.map((p) => (typeof p === "string" ? { text: p } : p)) }];
   try {
-    return await callWithFallback(modelChain(tier), async (model) => {
+    return await callWithHedge(modelChain(tier), async (model, abortSignal) => {
       const t0 = Date.now();
       try {
         const res = await ai.models.generateContent({
           model,
           contents,
-          config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema, temperature },
+          config: { abortSignal, systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema, temperature },
         });
         const out = JSON.parse(res.text ?? "") as T;
         console.info(`[gemini] ${model} ok ${Date.now() - t0}ms`);
         return out;
       } catch (e) {
+        if (abortSignal.aborted) throw e;
         console.warn(`[gemini] ${model} failed ${Date.now() - t0}ms: ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`);
         throw e;
       }
-    }, { health });
+    }, { health, hedgeMs: HEDGE_MS[tier] });
   } catch (e) {
     if (isQuotaError(e)) {
       throw new LlmError("QUOTA", "Gemini đã hết lượt miễn phí của các model (giới hạn theo phút/ngày). Thử lại sau ít phút.", "cloud");

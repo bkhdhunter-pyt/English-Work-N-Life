@@ -25,6 +25,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
 Từ đó chỉ cần click đúp biểu tượng: app tự khởi động (cổng 3210) và mở trình duyệt tại http://localhost:3210.
 Một cửa sổ "English Work and Life" thu nhỏ dưới thanh tác vụ là server; đóng cửa sổ đó để tắt app.
 Nếu chuyển thư mục dự án sang chỗ khác, chạy lại lệnh trên.
+App chỉ mở cho chính laptop (`127.0.0.1`), máy khác cùng Wi-Fi không vào được. Muốn dùng trên điện thoại (cài lên màn hình chính, hoặc mở app của laptop qua Tailscale): xem [docs/phone-access.md](docs/phone-access.md).
 
 ### Bật các tính năng AI (Gemini, miễn phí)
 

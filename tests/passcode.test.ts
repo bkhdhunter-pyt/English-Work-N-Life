@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessDecision, passcodeToken } from "@/lib/passcode";
+import { accessDecision, isLocalRequest, passcodeToken } from "@/lib/passcode";
 
 describe("passcodeToken", () => {
   it("is stable for the same code and differs between codes", async () => {
@@ -24,5 +24,32 @@ describe("accessDecision", () => {
     expect(await accessDecision({ passcode: "x", cookie: "wrong", path: "/api/chat" })).toBe("deny");
     expect(await accessDecision({ passcode: "x", cookie: undefined, path: "/library" })).toBe("redirect");
     expect(await accessDecision({ passcode: "x", cookie: await passcodeToken("y"), path: "/" })).toBe("redirect");
+  });
+});
+
+describe("isLocalRequest", () => {
+  it("is true only when every host header names this computer", () => {
+    expect(isLocalRequest("localhost:3210", null)).toBe(true);
+    expect(isLocalRequest("127.0.0.1:3210", null)).toBe(true);
+    expect(isLocalRequest("[::1]:3210", "localhost:3210")).toBe(true);
+    expect(isLocalRequest("127.0.0.1:3210", "laptop.tail1234.ts.net")).toBe(false);
+    expect(isLocalRequest("laptop.tail1234.ts.net", null)).toBe(false);
+    expect(isLocalRequest("192.168.1.2:3210", null)).toBe(false);
+    expect(isLocalRequest(null, null)).toBe(false);
+  });
+});
+
+describe("accessDecision from another device", () => {
+  it("blocks remote use when no passcode is set: APIs denied, pages sent to the setup notice", async () => {
+    expect(await accessDecision({ passcode: undefined, cookie: undefined, path: "/api/tutor/reply", local: false })).toBe("deny");
+    expect(await accessDecision({ passcode: undefined, cookie: undefined, path: "/tutor", local: false })).toBe("setup");
+    expect(await accessDecision({ passcode: undefined, cookie: undefined, path: "/unlock", local: false })).toBe("allow");
+  });
+  it("this computer needs no passcode when none is set", async () => {
+    expect(await accessDecision({ passcode: undefined, cookie: undefined, path: "/tutor", local: true })).toBe("allow");
+  });
+  it("with a passcode, remote devices follow the normal rules", async () => {
+    expect(await accessDecision({ passcode: "x", cookie: undefined, path: "/tutor", local: false })).toBe("redirect");
+    expect(await accessDecision({ passcode: "x", cookie: await passcodeToken("x"), path: "/api/tutor/reply", local: false })).toBe("allow");
   });
 });

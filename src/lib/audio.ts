@@ -18,10 +18,8 @@ export async function decodeToMono16k(blob: Blob): Promise<Float32Array> {
   return rendered.getChannelData(0);
 }
 
-/** Decode any recorded audio blob and re-encode as 16 kHz mono 16-bit WAV, returned as base64. */
-export async function blobToWavBase64(blob: Blob): Promise<string> {
-  const pcm = await decodeToMono16k(blob);
-
+/** 16-bit mono WAV file bytes for 16 kHz PCM. */
+export function encodeWav(pcm: Float32Array): Uint8Array<ArrayBuffer> {
   const out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
   const str = (o: number, s: string) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
   str(0, "RIFF");
@@ -41,7 +39,17 @@ export async function blobToWavBase64(blob: Blob): Promise<string> {
     const v = Math.max(-1, Math.min(1, pcm[i]));
     out.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
   }
-  const bytes = new Uint8Array(out.buffer);
+  return new Uint8Array(out.buffer);
+}
+
+/** Decode any recorded audio blob and re-encode as a 16 kHz mono 16-bit WAV blob. */
+export async function blobToWav(blob: Blob): Promise<Blob> {
+  return new Blob([encodeWav(await decodeToMono16k(blob))], { type: "audio/wav" });
+}
+
+/** Decode any recorded audio blob and re-encode as 16 kHz mono 16-bit WAV, returned as base64. */
+export async function blobToWavBase64(blob: Blob): Promise<string> {
+  const bytes = encodeWav(await decodeToMono16k(blob));
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);

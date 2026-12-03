@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/Sidebar";
@@ -14,7 +14,10 @@ const ui = Be_Vietnam_Pro({
 export const metadata: Metadata = {
   title: "English, Work & Life",
   description: "Luyện Shadowing, Dictation và nói tiếng Anh với AI trên video YouTube",
+  appleWebApp: { capable: true, title: "EWL", statusBarStyle: "black" },
 };
+
+export const viewport: Viewport = { themeColor: "#0b1117" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

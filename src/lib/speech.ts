@@ -2,6 +2,7 @@
 
 import { kokoroVoiceFor, type TtsEngine } from "@/lib/tts-core";
 import { speakVia, stopAll } from "@/lib/tts";
+import type { SttEngine } from "@/lib/stt-client";
 
 export interface VoicePrefs {
   accent: "en-US" | "en-GB";
@@ -11,9 +12,11 @@ export interface VoicePrefs {
   ttsEngine?: TtsEngine;
   /** Kokoro voice id chosen in Settings; empty = derived from accent + gender */
   kokoroVoice?: string;
+  /** Speech recognition: browser (Web Speech), local Whisper, or auto (Whisper when Web Speech fails) */
+  sttEngine?: SttEngine;
 }
 
-export const DEFAULT_VOICE: VoicePrefs = { accent: "en-US", gender: "female", rate: 1, ttsEngine: "auto" };
+export const DEFAULT_VOICE: VoicePrefs = { accent: "en-US", gender: "female", rate: 1, ttsEngine: "auto", sttEngine: "auto" };
 export const VOICE_KEY = "ewl-voice";
 
 export function loadVoicePrefs(): VoicePrefs {
@@ -50,7 +53,7 @@ export function speak(text: string, prefs: VoicePrefs = loadVoicePrefs(), rateOv
   return speakVia(prefs.ttsEngine ?? "auto", text, {
     voice: kokoroVoiceFor(prefs),
     speed: rate,
-    browser: () => speakBrowser(text, prefs, rate),
+    browser: (rest = text) => speakBrowser(rest, prefs, rate),
   });
 }
 

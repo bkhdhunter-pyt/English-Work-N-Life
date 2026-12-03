@@ -20,7 +20,8 @@ const viDate = (b: Benchmark) => new Date(b.at).toLocaleDateString("vi-VN");
 export default function BenchmarkPage() {
   const list = useLiveQuery(() => db.benchmarks.orderBy("at").reverse().toArray(), []);
   const withAudio = useLiveQuery(async () => new Set((await db.recordings.where("key").startsWith("benchmark:").primaryKeys()) as string[]), []);
-  const rec = useRecorder({ autoStop: false, keepListening: true, maxSeconds: BENCHMARK_SECONDS });
+  // Local Whisper when available: exact transcript with "um/uh" and word timing; otherwise the browser recognizer.
+  const rec = useRecorder({ autoStop: false, keepListening: true, maxSeconds: BENCHMARK_SECONDS, stt: "whisper" });
   const ping = usePracticeTimer("speaking");
   const [saving, setSaving] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export default function BenchmarkPage() {
     if (!r.blob && !r.transcript) return;
     setSaving(true);
     try {
-      await saveBenchmark(r.blob, r.transcript);
+      await saveBenchmark(r.blob, r.transcript, r.words);
     } finally {
       setSaving(false);
     }
@@ -91,6 +92,11 @@ export default function BenchmarkPage() {
           )}
         </div>
         {rec.recording && <p className="text-sm italic text-muted">“{rec.interim || "Đang nghe…"}”</p>}
+        {rec.transcribing && (
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <Loader2 size={14} className="animate-spin" /> Whisper trên máy đang nhận dạng (khoảng 10–20 giây)…
+          </p>
+        )}
         {rec.error && <p className="text-sm text-bad">{rec.error}</p>}
         {!rec.supported.media && <p className="text-sm text-warn">Trình duyệt này không ghi âm được.</p>}
         {rec.supported.media && !rec.supported.speech && <p className="text-sm text-warn">Trình duyệt không nhận dạng giọng nói nên sẽ thiếu transcript và tốc độ (dùng Chrome hoặc Edge).</p>}

@@ -25,7 +25,8 @@ if (-not (Test-AppUp)) {
         Start-Process cmd.exe -ArgumentList "/c title Cai dat English Work and Life && cd /d `"$root`" && npm install" -Wait
     }
     # A minimized console runs the server; closing that window stops the app.
-    Start-Process cmd.exe -WindowStyle Minimized -ArgumentList "/k title English Work and Life - dong cua so nay de tat app && cd /d `"$root`" && npm run dev -- -p $port"
+    # -H 127.0.0.1: only this laptop can open the app (not other devices on the same Wi-Fi). Phones use Tailscale: docs/phone-access.md.
+    Start-Process cmd.exe -WindowStyle Minimized -ArgumentList "/k title English Work and Life - dong cua so nay de tat app && cd /d `"$root`" && npm run dev -- -H 127.0.0.1 -p $port"
     for ($i = 0; $i -lt 90 -and -not (Test-AppUp); $i++) { Start-Sleep -Milliseconds 500 }
     if (-not (Test-AppUp)) {
         Add-Type -AssemblyName PresentationFramework

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClientValue } from "./useStored";
+import { loadVoicePrefs } from "@/lib/speech";
+import { transcribeLocal, type SttEngine, type SttWord } from "@/lib/stt-client";
 
 /* Web Speech API typings (not in lib.dom for all TS versions). */
 interface SpeechRecognitionResultLike {
@@ -38,6 +40,10 @@ const SILENCE_STOP_MS = 1800;
 export interface RecordingResult {
   blob: Blob | null;
   transcript: string;
+  /** Word timestamps (only when local Whisper produced the transcript). */
+  words?: SttWord[];
+  /** Which recognizer produced the transcript. */
+  source?: "browser" | "whisper";
 }
 
 export interface RecorderOptions {
@@ -50,6 +56,10 @@ export interface RecorderOptions {
   lang?: string;
   /** Restart speech recognition when the browser ends it during a long pause, instead of stopping the recording. */
   keepListening?: boolean;
+  /** Recognizer; default = the choice in Settings (auto). See SttEngine. */
+  stt?: SttEngine;
+  /** Hint for local Whisper (spelling of names, style). */
+  sttPrompt?: string;
 }
 
 /** Records the microphone (for playback) and runs browser speech recognition (for scoring) in parallel. */
@@ -59,6 +69,8 @@ export function useRecorder({
   maxSeconds = MAX_RECORD_SECONDS,
   silenceMs = SILENCE_STOP_MS,
   keepListening = false,
+  stt,
+  sttPrompt,
 }: RecorderOptions = {}) {
   const media = useClientValue(
     () => !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined",
@@ -70,6 +82,8 @@ export function useRecorder({
   const [elapsed, setElapsed] = useState(0);
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /** Local Whisper is turning the recording into text. */
+  const [transcribing, setTranscribing] = useState(false);
 
   const mediaRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -84,13 +98,30 @@ export function useRecorder({
   const blobRef = useRef<Blob | null>(null);
   const stopRef = useRef<() => void>(() => {});
   const sessionRef = useRef(0);
+  const engineRef = useRef<SttEngine>("auto");
+  /** Web Speech failed (usually no Internet): keep recording and let Whisper transcribe. */
+  const speechFailedRef = useRef(false);
 
   const settle = useCallback(() => {
     if (pendingRef.current.media || pendingRef.current.speech) return;
-    const transcript = (finalRef.current + " " + interimRef.current).replace(/\s+/g, " ").trim();
-    resolverRef.current?.({ blob: blobRef.current, transcript });
+    const resolve = resolverRef.current;
     resolverRef.current = null;
-  }, []);
+    if (!resolve) return;
+    const blob = blobRef.current;
+    const transcript = (finalRef.current + " " + interimRef.current).replace(/\s+/g, " ").trim();
+    const engine = engineRef.current;
+    const useWhisper = blob && (engine === "whisper" || (engine === "auto" && (speechFailedRef.current || !transcript)));
+    if (!useWhisper) return resolve({ blob, transcript, source: "browser" });
+    setTranscribing(true);
+    void transcribeLocal(blob, sttPrompt).then((r) => {
+      setTranscribing(false);
+      if (r && r.text) resolve({ blob, transcript: r.text, words: r.words, source: "whisper" });
+      else {
+        if (speechFailedRef.current && !transcript) setError("Không nhận dạng được: cần Internet cho nhận dạng của trình duyệt, hoặc bật Whisper trên máy (Cài đặt).");
+        resolve({ blob, transcript, source: "browser" });
+      }
+    });
+  }, [sttPrompt]);
 
   const cleanupTimers = () => {
     if (tickRef.current) window.clearInterval(tickRef.current);
@@ -135,6 +166,8 @@ export function useRecorder({
     chunksRef.current = [];
     pendingRef.current = { media: false, speech: false };
     sessionRef.current += 1;
+    engineRef.current = stt ?? loadVoicePrefs().sttEngine ?? "auto";
+    speechFailedRef.current = false;
 
     const result = new Promise<RecordingResult>((resolve) => (resolverRef.current = resolve));
 
@@ -194,10 +227,18 @@ export function useRecorder({
       };
       recog.onerror = (e) => {
         if (e.error === "not-allowed") setError("Trình duyệt chặn nhận dạng giọng nói. Hãy cho phép micro.");
-        else if (e.error === "network") setError("Nhận dạng giọng nói cần kết nối Internet.");
+        else if (e.error === "network") {
+          if (engineRef.current === "browser") setError("Nhận dạng giọng nói cần kết nối Internet.");
+          else speechFailedRef.current = true;
+        }
       };
       recog.onend = () => {
         recogRef.current = null;
+        if (speechFailedRef.current) {
+          // No Internet: keep recording until the speaker presses stop (or the time limit); Whisper transcribes after.
+          pendingRef.current.speech = false;
+          return;
+        }
         if (keepListening && pendingRef.current.speech && mediaRef.current?.state === "recording") {
           // Long pause: the browser gave up listening, but the speaker hasn't finished.
           // Keep words still pending as interim; the new recognition session starts from scratch.
@@ -235,7 +276,7 @@ export function useRecorder({
     }, 250);
 
     return result;
-  }, [autoStop, lang, settle, media, maxSeconds, silenceMs, keepListening]);
+  }, [autoStop, lang, settle, media, maxSeconds, silenceMs, keepListening, stt]);
 
   useEffect(
     () => () => {
@@ -247,5 +288,5 @@ export function useRecorder({
     [],
   );
 
-  return { supported, recording, elapsed, interim, error, start, stop };
+  return { supported, recording, elapsed, interim, error, transcribing, start, stop };
 }

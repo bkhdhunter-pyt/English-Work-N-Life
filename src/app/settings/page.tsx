@@ -7,6 +7,7 @@ import { getStatus, refreshStatus, type ServerStatus } from "@/lib/api";
 import { useEngine } from "@/lib/engine";
 import ProfileSettings from "@/components/tutor/ProfileSettings";
 import AutoBackupSettings from "@/components/AutoBackupSettings";
+import SttSettings from "@/components/SttSettings";
 import type { Engine } from "@/lib/llm/types";
 
 const ENGINE_OPTIONS: { id: Engine; label: string; desc: string }[] = [
@@ -211,6 +212,8 @@ export default function SettingsPage() {
         <Row ok={support.media}>Ghi âm micro</Row>
         <Row ok={support.speech}>Nhận dạng giọng nói (chấm từng từ) — cần Chrome hoặc Edge và Internet</Row>
       </section>
+
+      <SttSettings voice={voice} onChange={updateVoice} status={status} />
 
       <section className="card space-y-4 p-5">
         <h2 className="font-semibold">Giọng đọc của AI</h2>
