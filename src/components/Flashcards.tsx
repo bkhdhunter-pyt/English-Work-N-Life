@@ -9,6 +9,8 @@ import { speak } from "@/lib/speech";
 import { usePracticeTimer } from "@/hooks/usePracticeTimer";
 import { useRecorder } from "@/hooks/useRecorder";
 import { awardXp } from "@/lib/xp-store";
+import Pop from "@/components/motion/Pop";
+import Burst from "@/components/motion/Burst";
 
 const GRADES: { g: Grade; label: string; cls: string; ring: string }[] = [
   { g: 0, label: "Quên", cls: "border-bad/50 text-bad hover:bg-bad/10", ring: "ring-2 ring-bad" },
@@ -163,14 +165,21 @@ export default function Flashcards({ queue: initial, onExit }: { queue: VocabCar
       </div>
 
       {!card ? (
-        <div className="card flex flex-1 flex-col items-center justify-center gap-4 p-10 text-center">
-          <PartyPopper size={40} className="text-sun" />
-          <h2 className="text-xl font-bold">Xong lượt ôn hôm nay!</h2>
-          <p className="text-muted">Bạn đã ôn {queue.length} thẻ. Hẹn gặp lại vào lần ôn tới.</p>
-          <button className="btn-primary" onClick={onExit}>
+        <Pop className="card flex flex-1 flex-col items-center justify-center gap-4 p-10 text-center">
+          <div className="relative">
+            <PartyPopper size={40} className="text-sun" />
+            <Burst />
+          </div>
+          <h2 data-pop-child className="text-xl font-bold">
+            Xong lượt ôn hôm nay!
+          </h2>
+          <p data-pop-child className="text-muted">
+            Bạn đã ôn {queue.length} thẻ. Hẹn gặp lại vào lần ôn tới.
+          </p>
+          <button data-pop-child className="btn-primary" onClick={onExit}>
             Về sổ từ vựng
           </button>
-        </div>
+        </Pop>
       ) : dir === "en-vi" ? (
         <>
           <div

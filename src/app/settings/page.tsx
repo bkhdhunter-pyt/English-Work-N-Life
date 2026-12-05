@@ -9,6 +9,7 @@ import ProfileSettings from "@/components/tutor/ProfileSettings";
 import AutoBackupSettings from "@/components/AutoBackupSettings";
 import ReviewReminderSettings from "@/components/ReviewReminderSettings";
 import SttSettings from "@/components/SttSettings";
+import MotivationSettings from "@/components/MotivationSettings";
 import type { Engine } from "@/lib/llm/types";
 
 const ENGINE_OPTIONS: { id: Engine; label: string; desc: string }[] = [
@@ -127,7 +128,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6 pt-16 md:pt-8">
-      <h1 className="text-2xl font-bold">Cài đặt</h1>
+      <h1 className="page-title">Cài đặt</h1>
       {msg && <p className="rounded-xl border border-brand/40 bg-brand/10 p-3 text-sm text-brand">{msg}</p>}
 
       <section className="card space-y-4 p-5">
@@ -215,6 +216,8 @@ export default function SettingsPage() {
       </section>
 
       <SttSettings voice={voice} onChange={updateVoice} status={status} />
+
+      <MotivationSettings />
 
       <section className="card space-y-4 p-5">
         <h2 className="font-semibold">Giọng đọc của AI</h2>

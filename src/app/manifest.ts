@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "English, Work & Life",
     short_name: "EWL",
-    description: "Luyện Shadowing, Dictation và nói tiếng Anh với AI",
+    description: "Speak Better. Work Smarter. Live Fuller. — Luyện Shadowing, Dictation và nói tiếng Anh với AI",
     lang: "vi",
     start_url: "/",
     scope: "/",

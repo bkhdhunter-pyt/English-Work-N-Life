@@ -38,7 +38,7 @@ export default function SpeakingPage() {
     <div className="mx-auto max-w-6xl space-y-6 p-6 pt-16 md:pt-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Nói với AI</h1>
+          <h1 className="page-title">Nói với AI</h1>
           <p className="mt-1 text-muted">Nhập vai trong tình huống công việc và đời sống. AI trả lời bằng giọng nói và sửa lỗi cho bạn sau mỗi câu.</p>
         </div>
         <button className="btn-ghost" onClick={() => setCreating(true)}>
@@ -70,7 +70,7 @@ export default function SpeakingPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((s) => (
-          <button key={s.id} onClick={() => setPicked(s)} className="card flex flex-col gap-3 p-5 text-left transition-colors hover:border-brand/60">
+          <button key={s.id} onClick={() => setPicked(s)} className="card card-link flex flex-col gap-3 p-5 text-left">
             <div className="flex items-center gap-2">
               <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${s.category === "work" ? "bg-brand/15 text-brand" : "bg-sun/15 text-sun"}`}>
                 {s.category === "work" ? <Briefcase size={18} /> : <Coffee size={18} />}

@@ -10,6 +10,8 @@ import { NO_AI_HINT, useAiReady } from "@/lib/api";
 import { useClientValue } from "@/hooks/useStored";
 import TreeCard from "@/components/TreeCard";
 import { streakWithFreeze } from "@/lib/xp";
+import Reveal from "@/components/motion/Reveal";
+import CountUp from "@/components/motion/CountUp";
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -43,7 +45,7 @@ export default function Home() {
   const GOAL = 15;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 p-6 pt-16 md:pt-10">
+    <Reveal className="mx-auto max-w-5xl space-y-8 p-6 pt-16 md:pt-10">
       <header>
         <h1 className="text-3xl font-bold">{hello}! 👋</h1>
         <p className="mt-1 text-muted">Mỗi ngày 15–20 phút shadowing đều đặn hiệu quả hơn nhiều so với học dồn.</p>
@@ -60,27 +62,27 @@ export default function Home() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="card p-4">
           <Flame size={18} className="text-sun" />
-          <div className="mt-2 text-2xl font-bold">{streakWithFreeze(practiced, today).days} ngày</div>
+          <div className="mt-2 text-2xl font-bold"><CountUp value={streakWithFreeze(practiced, today).days} /> ngày</div>
           <div className="text-xs text-muted">Chuỗi hiện tại</div>
         </div>
         <div className="card p-4">
           <Clock size={18} className="text-brand" />
           <div className="mt-2 text-2xl font-bold">
-            {todayMin}/{GOAL} phút
+            <CountUp value={todayMin} />/{GOAL} phút
           </div>
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-panel-2">
             <div className="h-full bg-brand" style={{ width: `${Math.min(100, (todayMin / GOAL) * 100)}%` }} />
           </div>
           <div className="mt-1 text-xs text-muted">Mục tiêu hôm nay</div>
         </div>
-        <Link href="/vocab" className="card p-4 hover:border-brand/60">
+        <Link href="/vocab" className="card card-link p-4">
           <BookOpenText size={18} className="text-good" />
-          <div className="mt-2 text-2xl font-bold">{dueCount}</div>
+          <div className="mt-2 text-2xl font-bold"><CountUp value={dueCount} /></div>
           <div className="text-xs text-muted">Từ cần ôn hôm nay</div>
         </Link>
-        <Link href="/library" className="card p-4 hover:border-brand/60">
+        <Link href="/library" className="card card-link p-4">
           <Library size={18} className="text-good" />
-          <div className="mt-2 text-2xl font-bold">{lessonCount}</div>
+          <div className="mt-2 text-2xl font-bold"><CountUp value={lessonCount} /></div>
           <div className="text-xs text-muted">Bài học trong thư viện</div>
         </Link>
       </div>
@@ -158,13 +160,13 @@ export default function Home() {
       </form>
 
       {dueCount > 0 && (
-        <Link href="/vocab" className="card flex items-center justify-between p-5 hover:border-brand/60">
+        <Link href="/vocab" className="card card-link flex items-center justify-between p-5">
           <span className="flex items-center gap-3">
             <GraduationCap className="text-good" /> Bạn có {dueCount} từ cần ôn hôm nay
           </span>
           <ArrowRight size={16} />
         </Link>
       )}
-    </div>
+    </Reveal>
   );
 }

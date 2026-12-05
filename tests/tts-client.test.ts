@@ -165,5 +165,26 @@ describe("speakVia", () => {
     await done;
     expect(o.browser).toHaveBeenCalledWith("Did Salah score twice last night?");
   });
-});
 
+  it("calls onStart once, just before the first sentence plays", async () => {
+    const onStart = vi.fn();
+    const done = speakVia("kokoro", "One. Two.", { ...opts(), onStart });
+    await flush();
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(FakeAudio.all[0].paused).toBe(false);
+    FakeAudio.all[0].finish();
+    await flush();
+    FakeAudio.all[0].finish();
+    await done;
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves onStart to the browser voice when Kokoro fails before speaking", async () => {
+    fetchMock.mockImplementation(async () => new Response("down", { status: 503 }));
+    const onStart = vi.fn();
+    const o = opts();
+    await speakVia("auto", "Hello there", { ...o, onStart });
+    expect(o.browser).toHaveBeenCalled();
+    expect(onStart).not.toHaveBeenCalled();
+  });
+});

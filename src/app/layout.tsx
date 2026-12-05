@@ -5,6 +5,7 @@ import Sidebar from "@/components/Sidebar";
 import XpToaster from "@/components/XpToaster";
 import AutoBackup from "@/components/AutoBackup";
 import ReviewNotifier from "@/components/ReviewNotifier";
+import MotivationPopup from "@/components/MotivationPopup";
 
 const ui = Be_Vietnam_Pro({
   variable: "--font-ui",
@@ -14,7 +15,7 @@ const ui = Be_Vietnam_Pro({
 
 export const metadata: Metadata = {
   title: "English, Work & Life",
-  description: "Luyện Shadowing, Dictation và nói tiếng Anh với AI trên video YouTube",
+  description: "Speak Better. Work Smarter. Live Fuller. — Luyện Shadowing, Dictation và nói tiếng Anh với AI",
   appleWebApp: { capable: true, title: "EWL", statusBarStyle: "black" },
 };
 
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <XpToaster />
         <AutoBackup />
         <ReviewNotifier />
+        <MotivationPopup />
       </body>
     </html>
   );

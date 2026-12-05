@@ -10,6 +10,7 @@ import { useXp } from "@/lib/xp-store";
 import { streakWithFreeze } from "@/lib/xp";
 import FluencyTrend from "@/components/FluencyTrend";
 import type { FluencySummary } from "@/lib/tutor/types";
+import Reveal from "@/components/motion/Reveal";
 
 function bestStreak(dates: string[]): number {
   const sorted = [...new Set(dates)].sort();
@@ -58,9 +59,9 @@ export default function StatsPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6 pt-16 md:pt-8">
+    <Reveal className="mx-auto max-w-5xl space-y-6 p-6 pt-16 md:pt-8">
       <header>
-        <h1 className="text-2xl font-bold">Thống kê</h1>
+        <h1 className="page-title">Thống kê</h1>
         <p className="mt-1 text-muted">Chỉ tính thời gian bạn thực sự luyện (đang phát, ghi âm, gõ hoặc lật thẻ). Một ngày tính vào chuỗi khi luyện từ 1 phút.</p>
       </header>
 
@@ -113,7 +114,7 @@ export default function StatsPage() {
           ))}
         </div>
       </section>
-    </div>
+    </Reveal>
   );
 }
 

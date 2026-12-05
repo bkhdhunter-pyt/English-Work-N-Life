@@ -12,6 +12,7 @@ import type { ImageHit } from "@/lib/images";
 import { speak } from "@/lib/speech";
 import { useRecorder } from "@/hooks/useRecorder";
 import { usePracticeTimer } from "@/hooks/usePracticeTimer";
+import Reveal from "@/components/motion/Reveal";
 
 const MAX_IMAGES = 2;
 
@@ -123,9 +124,9 @@ export default function DictionaryView({ initialQuery }: { initialQuery: string 
   const busy = loading || rec.transcribing;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6 pt-16 md:pt-8">
+    <Reveal className="mx-auto max-w-4xl space-y-6 p-6 pt-16 md:pt-8">
       <header>
-        <h1 className="text-2xl font-bold">Tra từ</h1>
+        <h1 className="page-title">Tra từ</h1>
         <p className="mt-1 text-muted">Gõ hoặc nói một từ, cụm từ (tiếng Anh hoặc tiếng Việt). Lưu nghĩa cần nhớ vào Sổ từ vựng để ôn.</p>
       </header>
 
@@ -288,6 +289,6 @@ export default function DictionaryView({ initialQuery }: { initialQuery: string 
           </div>
         </section>
       )}
-    </div>
+    </Reveal>
   );
 }

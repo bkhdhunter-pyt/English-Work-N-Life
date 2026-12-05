@@ -9,6 +9,7 @@
   --color-muted: #8a9aab;
   --color-brand: #2dd4bf;
   --color-brand-strong: #14b8a6;
+  --color-accent: #fb923c;
   --color-sun: #fbbf24;
   --color-good: #34d399;
   --color-warn: #fbbf24;
@@ -22,15 +23,30 @@ html {
 }
 
 body {
-  background: var(--color-ink);
+  background:
+    radial-gradient(900px 520px at 0% 0%, rgb(45 212 191 / 0.07), transparent 70%),
+    radial-gradient(700px 420px at 100% 0%, rgb(251 146 60 / 0.035), transparent 70%),
+    var(--color-ink);
+  background-attachment: fixed;
   color: var(--color-text);
 }
 
 @utility card {
   @apply rounded-2xl border border-line bg-panel;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+/* A card that is a link or button: lifts 2px and lights its border on hover. */
+@utility card-link {
+  @apply transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-brand/60 motion-reduce:hover:translate-y-0;
+  &:hover {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 10px 24px -12px rgb(45 212 191 / 0.35);
+  }
+}
+@utility page-title {
+  @apply text-3xl font-bold tracking-tight md:text-4xl;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
 }
 @utility btn-primary {
   @apply btn bg-brand-strong text-ink hover:bg-brand;
@@ -39,7 +55,7 @@ body {
   @apply btn border border-line bg-panel-2 text-text hover:border-brand/60 hover:text-brand;
 }
 @utility btn-icon {
-  @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-panel-2 text-text transition-colors hover:border-brand/60 hover:text-brand disabled:opacity-40;
+  @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-panel-2 text-text transition-[color,border-color,transform] duration-150 hover:border-brand/60 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-[0.93] disabled:opacity-40;
 }
 @utility input {
   @apply w-full rounded-xl border border-line bg-ink px-4 py-2.5 text-sm text-text outline-none placeholder:text-muted focus:border-brand;

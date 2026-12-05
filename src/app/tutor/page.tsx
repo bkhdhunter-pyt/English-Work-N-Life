@@ -18,6 +18,7 @@ import { NO_AI_HINT, useAiReady } from "@/lib/api";
 import TreeCard from "@/components/TreeCard";
 import { createTutorSession } from "@/lib/tutor/sessions";
 import { benchmarkDue } from "@/lib/tutor/benchmark";
+import Reveal from "@/components/motion/Reveal";
 
 const MODE_LABEL: Record<TutorMode, string> = { onshore: "Onshore · ở bờ", offshore: "Offshore · trên giàn" };
 const ENGINE_LABEL = { auto: "Tự động", local: "Local (Gemma)", cloud: "Cloud (Gemini)" } as const;
@@ -46,10 +47,10 @@ export default function TutorPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6 pt-16 md:pt-8">
+    <Reveal className="mx-auto max-w-6xl space-y-6 p-6 pt-16 md:pt-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">E-Tutor</h1>
+          <h1 className="page-title">E-Tutor</h1>
           <p className="mt-1 text-muted">
             Trò chuyện tự do với {profile.tutorName}. Mỗi câu bạn nói được góp ý: sửa lỗi, cách nói tự nhiên, ngắn gọn, chuyên nghiệp.
           </p>
@@ -134,7 +135,7 @@ export default function TutorPage() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {topics.map((t) => (
-            <button key={t.id} disabled={ready === false} onClick={() => start(t)} className="card space-y-1.5 p-4 text-left transition-colors hover:border-brand/60 disabled:opacity-60">
+            <button key={t.id} disabled={ready === false} onClick={() => start(t)} className="card card-link space-y-1.5 p-4 text-left disabled:opacity-60">
               <div className="flex items-center gap-2">
                 <span className="font-semibold">{t.title}</span>
                 {t.custom && <span className="chip py-0 text-[10px]">Của tôi</span>}
@@ -146,7 +147,7 @@ export default function TutorPage() {
         </div>
       </section>
 
-      <Link href="/tutor/notes" className="card flex items-center gap-3 p-4 hover:border-brand/60">
+      <Link href="/tutor/notes" className="card card-link flex items-center gap-3 p-4">
         <NotebookPen size={18} className="text-brand" />
         <span className="flex-1">
           Ghi chú của {profile.tutorName} <span className="text-muted">({noteCount})</span>
@@ -154,7 +155,7 @@ export default function TutorPage() {
         <span className="text-xs text-muted">Xem, sửa, thêm những điều tutor nhớ về bạn →</span>
       </Link>
 
-      <Link href="/tutor/benchmark" className="card flex items-center gap-3 p-4 hover:border-brand/60">
+      <Link href="/tutor/benchmark" className="card card-link flex items-center gap-3 p-4">
         <Gauge size={18} className="text-sun" />
         <span className="flex-1">
           Benchmark 2 phút <span className="text-muted">({benchDates?.length ?? 0} lần)</span>
@@ -170,7 +171,7 @@ export default function TutorPage() {
               const t = topicById(s.topicId, custom);
               const turns = s.messages.filter((m) => m.role === "user").length;
               return (
-                <Link key={s.id} href={`/tutor/${s.id}`} className="card flex items-center justify-between gap-3 p-3 hover:border-brand/60">
+                <Link key={s.id} href={`/tutor/${s.id}`} className="card card-link flex items-center justify-between gap-3 p-3">
                   <span className="min-w-0">
                     <span className="font-medium">{t?.title ?? s.topicId}</span>
                     <span className="ml-2 text-xs text-muted">
@@ -186,7 +187,7 @@ export default function TutorPage() {
       )}
 
       {creating && <CreateTopic mode={mode} onClose={() => setCreating(false)} />}
-    </div>
+    </Reveal>
   );
 }
 

@@ -48,17 +48,26 @@ export function pickVoice(prefs: VoicePrefs): SpeechSynthesisVoice | null {
 }
 
 /** Speak text with the learner's preferred voice (Kokoro or browser); resolves when finished. */
-export function speak(text: string, prefs: VoicePrefs = loadVoicePrefs(), rateOverride?: number): Promise<void> {
+export function speak(text: string, prefs: VoicePrefs = loadVoicePrefs(), rateOverride?: number, onStart?: () => void): Promise<void> {
   const rate = rateOverride ?? prefs.rate;
+  let started = false;
+  const once = onStart
+    ? () => {
+        if (started) return;
+        started = true;
+        onStart();
+      }
+    : undefined;
   return speakVia(prefs.ttsEngine ?? "auto", text, {
     voice: kokoroVoiceFor(prefs),
     speed: rate,
-    browser: (rest = text) => speakBrowser(rest, prefs, rate),
+    browser: (rest = text) => speakBrowser(rest, prefs, rate, once),
+    onStart: once,
   });
 }
 
 /** Browser speechSynthesis voice. */
-export function speakBrowser(text: string, prefs: VoicePrefs = loadVoicePrefs(), rateOverride?: number): Promise<void> {
+export function speakBrowser(text: string, prefs: VoicePrefs = loadVoicePrefs(), rateOverride?: number, onStart?: () => void): Promise<void> {
   return new Promise((resolve) => {
     if (typeof speechSynthesis === "undefined") return resolve();
     speechSynthesis.cancel();
@@ -67,6 +76,7 @@ export function speakBrowser(text: string, prefs: VoicePrefs = loadVoicePrefs(),
     if (v) u.voice = v;
     u.lang = v?.lang ?? prefs.accent;
     u.rate = rateOverride ?? prefs.rate;
+    if (onStart) u.onstart = () => onStart();
     u.onend = () => resolve();
     u.onerror = () => resolve();
     speechSynthesis.speak(u);

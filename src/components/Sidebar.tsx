@@ -41,9 +41,9 @@ export default function Sidebar() {
         <div className="mb-8 flex items-center justify-between px-2">
           <Link href="/" className="leading-tight" onClick={() => setOpen(false)}>
             <div className="text-lg font-bold tracking-tight">
-              English<span className="text-brand">,</span> Work <span className="text-sun">&amp;</span> Life
+              English, <span className="text-accent">Work &amp; Life</span>
             </div>
-            <div className="text-xs text-muted">Nói tiếng Anh mỗi ngày</div>
+            <div className="mt-0.5 text-[11px] leading-snug text-muted">Speak Better. Work Smarter. Live Fuller.</div>
           </Link>
           <button className="btn-icon md:hidden" onClick={() => setOpen(false)} aria-label="Đóng menu">
             <X size={16} />
@@ -55,10 +55,14 @@ export default function Sidebar() {
               key={href}
               href={href}
               onClick={() => setOpen(false)}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+              className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
                 active(href) ? "bg-brand/15 font-semibold text-brand" : "text-muted hover:bg-panel-2 hover:text-text"
               }`}
             >
+              <span
+                aria-hidden
+                className={`absolute inset-y-2 left-0 w-[3px] origin-center rounded-full bg-brand transition-transform duration-300 ease-out ${active(href) ? "scale-y-100" : "scale-y-0"}`}
+              />
               <Icon size={18} />
               {label}
               {href === "/vocab" && dueCount > 0 && (

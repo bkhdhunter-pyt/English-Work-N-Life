@@ -69,7 +69,7 @@ export default function LibraryPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-10 p-6 pt-16 md:pt-8">
       <header>
-        <h1 className="text-2xl font-bold">Thư viện bài học</h1>
+        <h1 className="page-title">Thư viện bài học</h1>
         <p className="mt-1 text-muted">Dán link YouTube bất kỳ có phụ đề tiếng Anh để luyện Shadowing và Dictation.</p>
       </header>
 
@@ -187,7 +187,7 @@ export default function LibraryPage() {
               key={v.id}
               disabled={!!busy}
               onClick={() => importLesson({ url: `https://youtu.be/${v.id}`, category: v.category, level: v.level })}
-              className="card overflow-hidden text-left transition-colors hover:border-brand/60 disabled:opacity-60"
+              className="card card-link overflow-hidden text-left disabled:opacity-60"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={thumb(v.id)} alt="" className="aspect-video w-full object-cover" />

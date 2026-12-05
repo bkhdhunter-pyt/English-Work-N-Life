@@ -7,6 +7,7 @@ import { Download, GraduationCap, Plus, Search, Trash2, Volume2, X } from "lucid
 import { addVocab, db, type VocabCard } from "@/lib/db";
 import { speak } from "@/lib/speech";
 import Flashcards from "@/components/Flashcards";
+import Reveal from "@/components/motion/Reveal";
 
 type Kind = "all" | VocabCard["kind"];
 const KIND_LABEL: Record<VocabCard["kind"], string> = { word: "Từ", phrase: "Cụm từ", sentence: "Câu" };
@@ -52,10 +53,10 @@ export default function VocabPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6 pt-16 md:pt-8">
+    <Reveal className="mx-auto max-w-5xl space-y-6 p-6 pt-16 md:pt-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Sổ từ vựng</h1>
+          <h1 className="page-title">Sổ từ vựng</h1>
           <p className="mt-1 text-muted">Từ, cụm từ và câu bạn đã lưu. Ôn theo lịch lặp lại ngắt quãng để nhớ lâu.</p>
         </div>
         <div className="flex gap-2">
@@ -132,7 +133,7 @@ export default function VocabPage() {
       </div>
 
       {adding && <AddWord onClose={() => setAdding(false)} />}
-    </div>
+    </Reveal>
   );
 }
 

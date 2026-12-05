@@ -5,6 +5,9 @@ import { X } from "lucide-react";
 import { XP_EVENT, type XpAward } from "@/lib/xp-store";
 import { stageImage } from "@/lib/xp";
 import { quoteFor } from "@/lib/quotes";
+import Pop from "@/components/motion/Pop";
+import { playLevelUpSound } from "@/lib/sounds";
+import Burst from "@/components/motion/Burst";
 
 interface Toast {
   id: number;
@@ -27,6 +30,7 @@ export default function XpToaster() {
     };
     const onXp = (e: Event) => {
       const { amount, before, after } = (e as CustomEvent<XpAward>).detail;
+      if (after.level > before.level) void playLevelUpSound();
       if (after.stage !== before.stage) {
         setStage({ stage: after.stage, level: after.level });
       } else if (after.level > before.level) {
@@ -45,27 +49,37 @@ export default function XpToaster() {
   return (
     <>
       <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-2" aria-live="polite">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`animate-[toast-in_0.25s_ease-out] rounded-xl border shadow-xl ${
-              t.big ? "max-w-sm border-good/40 bg-panel p-4" : "border-good/30 bg-good/15 px-3 py-1.5 text-sm font-semibold text-good"
-            }`}
-          >
-            <div className={t.big ? "font-bold text-good" : ""}>{t.text}</div>
-            {t.sub && <div className="mt-1 text-xs italic text-muted">{t.sub}</div>}
-          </div>
-        ))}
+        {toasts.map((t) =>
+          t.big ? (
+            <Pop key={t.id} className="relative max-w-sm rounded-xl border border-good/40 bg-panel p-4 shadow-xl">
+              <Burst />
+              <div data-pop-child className="font-bold text-good">
+                {t.text}
+              </div>
+              {t.sub && (
+                <div data-pop-child className="mt-1 text-xs italic text-muted">
+                  {t.sub}
+                </div>
+              )}
+            </Pop>
+          ) : (
+            <div key={t.id} className="animate-[toast-in_0.25s_ease-out] rounded-xl border border-good/30 bg-good/15 px-3 py-1.5 text-sm font-semibold text-good shadow-xl">
+              {t.text}
+            </div>
+          ),
+        )}
       </div>
 
       {stage && q && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4" onClick={() => setStage(null)}>
-          <div className="card relative w-full max-w-md p-6 text-center" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Cây đã lớn">
+          <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Cây đã lớn">
+            <Pop className="card relative w-full p-6 text-center">
             <button className="btn-icon absolute right-3 top-3" onClick={() => setStage(null)} aria-label="Đóng">
               <X size={16} />
             </button>
-            <div className="text-xs uppercase tracking-wide text-good">Cây của bạn đã lớn!</div>
-            <div className="mt-1 text-2xl font-bold">Level {stage.level}</div>
+            <Burst />
+            <div data-pop-child className="text-xs uppercase tracking-wide text-good">Cây của bạn đã lớn!</div>
+            <div data-pop-child className="mt-1 text-2xl font-bold">Level {stage.level}</div>
             <div className="tree-reveal mx-auto my-4 h-56 w-56">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={stageImage(stage.stage)} alt={`Cây level ${stage.level}`} className="h-full w-full object-contain" />
@@ -73,9 +87,10 @@ export default function XpToaster() {
             <p className="text-sm italic text-muted">
               “{q.text}”{q.author && <span className="not-italic"> — {q.author}</span>}
             </p>
-            <button className="btn-primary mt-5" onClick={() => setStage(null)}>
+            <button data-pop-child className="btn-primary mt-5" onClick={() => setStage(null)}>
               Tiếp tục luyện
             </button>
+            </Pop>
           </div>
         </div>
       )}

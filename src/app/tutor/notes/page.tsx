@@ -26,7 +26,7 @@ export default function TutorNotesPage() {
           <ArrowLeft size={16} />
         </Link>
         <div>
-          <h1 className="text-2xl font-bold">Ghi chú của {profile.tutorName}</h1>
+          <h1 className="page-title">Ghi chú của {profile.tutorName}</h1>
           <p className="text-sm text-muted">Những điều tutor nhớ về bạn. 10 ghi chú mới nhất của mỗi chế độ được dùng trong hội thoại.</p>
         </div>
       </header>

@@ -66,6 +66,8 @@ export interface SpeakOptions {
   speed: number;
   /** Reads text with the browser voice (speechSynthesis): the whole text, or `rest` when Kokoro failed part-way. */
   browser: (rest?: string) => Promise<void>;
+  /** Called once, right before the first Kokoro sentence plays. When the browser voice reads instead, `browser` reports the start. */
+  onStart?: () => void;
 }
 
 /**
@@ -97,6 +99,7 @@ export async function speakVia(engine: TtsEngine, text: string, opts: SpeakOptio
       if (mine !== session) return;
       if (i + 1 < sentences.length) pending = load(i + 1);
       lastSource = "kokoro";
+      if (i === 0) opts.onStart?.();
       await play(url, mine);
       if (mine !== session) return;
     }

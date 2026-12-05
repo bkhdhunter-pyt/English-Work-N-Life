@@ -63,7 +63,7 @@ export default function BenchmarkPage() {
           <ArrowLeft size={16} />
         </Link>
         <div>
-          <h1 className="text-2xl font-bold">Benchmark 2 phút</h1>
+          <h1 className="page-title">Benchmark 2 phút</h1>
           <p className="text-sm text-muted">Cùng một đề mỗi lần, làm vào đầu mỗi hitch. So các lần với nhau để thấy mình nói trôi hơn bao nhiêu.</p>
         </div>
       </header>
