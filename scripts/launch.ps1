@@ -1,5 +1,11 @@
 ﻿# Starts English, Work & Life on this computer (if not already running) and opens it in the browser.
 # Used by the desktop shortcut; see scripts/install-shortcut.ps1.
+#   -Path /vocab   open that page instead of the home page
+#   -NoBrowser     only make sure the app is running (used by scripts/review-reminder.ps1)
+param(
+    [string]$Path = "/",
+    [switch]$NoBrowser
+)
 
 $root = Split-Path -Parent $PSScriptRoot
 $port = 3210
@@ -36,4 +42,6 @@ if (-not (Test-AppUp)) {
     Start-Sleep -Seconds 1
 }
 
-Start-Process $url
+if ($NoBrowser) { exit 0 }
+if (-not $Path.StartsWith("/")) { $Path = "/$Path" }
+Start-Process "$url$Path"

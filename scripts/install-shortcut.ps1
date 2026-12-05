@@ -20,13 +20,14 @@ function New-IconPng([int]$size) {
     $path.CloseFigure()
     $bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0, 0), (New-Object System.Drawing.Point $size, $size), ([System.Drawing.Color]::FromArgb(20, 184, 166)), ([System.Drawing.Color]::FromArgb(11, 17, 23))
     $g.FillPath($bg, $path)
-    $font = New-Object System.Drawing.Font "Segoe UI", ([float]($size * 0.36)), ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
     $fmt = New-Object System.Drawing.StringFormat
     $fmt.Alignment = "Center"; $fmt.LineAlignment = "Center"
-    $g.DrawString("EW", $font, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF 0, ([float](-$size * 0.06)), $size, $size), $fmt)
-    $small = New-Object System.Drawing.Font "Segoe UI", ([float]($size * 0.2)), ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
-    $sun = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(251, 191, 36))
-    $g.DrawString("&L", $small, $sun, (New-Object System.Drawing.RectangleF 0, ([float]($size * 0.27)), $size, $size), $fmt)
+    # Big white "E" on top, orange "W&L" underneath.
+    $font = New-Object System.Drawing.Font "Segoe UI", ([float]($size * 0.414)), ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
+    $g.DrawString("E", $font, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF 0, ([float](-$size * 0.14)), $size, $size), $fmt)
+    $small = New-Object System.Drawing.Font "Segoe UI", ([float]($size * 0.24)), ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
+    $orange = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(251, 146, 60))
+    $g.DrawString("W&L", $small, $orange, (New-Object System.Drawing.RectangleF 0, ([float]($size * 0.20)), $size, $size), $fmt)
     $ms = New-Object System.IO.MemoryStream
     $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose(); $bmp.Dispose()

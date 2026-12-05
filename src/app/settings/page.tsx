@@ -7,6 +7,7 @@ import { getStatus, refreshStatus, type ServerStatus } from "@/lib/api";
 import { useEngine } from "@/lib/engine";
 import ProfileSettings from "@/components/tutor/ProfileSettings";
 import AutoBackupSettings from "@/components/AutoBackupSettings";
+import ReviewReminderSettings from "@/components/ReviewReminderSettings";
 import SttSettings from "@/components/SttSettings";
 import type { Engine } from "@/lib/llm/types";
 
@@ -315,6 +316,7 @@ export default function SettingsPage() {
       </section>
 
       <AutoBackupSettings />
+      <ReviewReminderSettings />
     </div>
   );
 }

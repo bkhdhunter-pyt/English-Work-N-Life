@@ -7,6 +7,8 @@ import { newCard, type SrsState } from "@/lib/srs";
 import { dayKey, type Activity } from "@/lib/stats";
 import type { XpSource } from "@/lib/xp";
 import type { FluencySummary } from "@/lib/tutor/types";
+import { mergeSenses, type DictSense } from "@/lib/dictionary";
+import type { ImageHit } from "@/lib/images";
 
 export type PracticeMode = "shadowing" | "dictation";
 
@@ -33,6 +35,11 @@ export interface VocabCard extends SrsState {
   start?: number;
   end?: number;
   createdAt: number;
+  /** Meanings saved from the dictionary, one example each. */
+  senses?: DictSense[];
+  /** Key in `images` of the picture kept for offline review. */
+  imageKey?: string;
+  imageCredit?: string;
 }
 
 export interface PracticeRow {
@@ -44,6 +51,13 @@ export interface PracticeRow {
 export interface CacheRow {
   key: string;
   value: unknown;
+  at: number;
+}
+
+/** A dictionary picture kept on this device ("vocab:<key>"); not in backups. */
+export interface ImageRow {
+  key: string;
+  blob: Blob;
   at: number;
 }
 
@@ -125,6 +139,7 @@ class AppDB extends Dexie {
   workLog!: Table<WorkLogRow, string>;
   tutorNotes!: Table<TutorNoteRow, string>;
   benchmarks!: Table<Benchmark, string>;
+  images!: Table<ImageRow, string>;
 
   constructor() {
     super("english-work-life");
@@ -146,6 +161,7 @@ class AppDB extends Dexie {
       tutorNotes: "id, mode, createdAt",
     });
     this.version(3).stores({ benchmarks: "id, date, at" });
+    this.version(4).stores({ images: "key" });
   }
 }
 
@@ -192,6 +208,62 @@ export async function addVocab(
   // due 0 = reviewable immediately (pages compare against a clock captured at mount)
   await db.vocab.add({ ...newCard(), due: 0, ...card, key, createdAt: Date.now() });
   return true;
+}
+
+const senseLabel = (s: DictSense) => (s.pos ? `(${s.pos}) ${s.meaning_vi}` : s.meaning_vi);
+
+/**
+ * Save one dictionary meaning. A new word becomes a card due now; a known word gets the meaning added
+ * (its review schedule is kept). The picture, if given and the card has none yet, is stored offline.
+ */
+export async function saveSense(input: {
+  text: string;
+  ipa?: string | null;
+  sense: DictSense;
+  image?: { hit: ImageHit; blob: Blob } | null;
+}): Promise<"created" | "merged" | "exists"> {
+  const key = vocabKey(input.text);
+  const imageKey = `vocab:${key}`;
+  return db.transaction("rw", db.vocab, db.images, async () => {
+    const old = await db.vocab.where("key").equals(key).first();
+    const senses = mergeSenses(old?.senses, [input.sense]);
+    if (old && senses.length === (old.senses?.length ?? 0)) return "exists" as const;
+
+    const joined = senses.map(senseLabel).join("; ");
+    const keepOld = old?.meaning && !old.senses?.length && !senses.some((s) => s.meaning_vi.toLowerCase() === old.meaning!.trim().toLowerCase());
+    const withImage = input.image && !old?.imageKey;
+    if (withImage) await db.images.put({ key: imageKey, blob: input.image!.blob, at: Date.now() });
+    const picture = withImage ? { imageKey, imageCredit: input.image!.hit.credit } : {};
+
+    if (old) {
+      await db.vocab.update(old.id!, {
+        senses,
+        meaning: keepOld ? `${old.meaning}; ${joined}` : joined,
+        example: old.example || input.sense.example,
+        exampleVi: old.exampleVi || input.sense.example_vi,
+        ipa: old.ipa || input.ipa || undefined,
+        ...picture,
+      });
+      return "merged" as const;
+    }
+    const text = input.text.trim().replace(/\s+/g, " ");
+    await db.vocab.add({
+      ...newCard(),
+      due: 0,
+      key,
+      text,
+      kind: /\s/.test(text) ? "phrase" : "word",
+      meaning: joined,
+      ipa: input.ipa || undefined,
+      example: input.sense.example,
+      exampleVi: input.sense.example_vi,
+      senses,
+      sourceTitle: "Tra từ",
+      createdAt: Date.now(),
+      ...picture,
+    });
+    return "created" as const;
+  });
 }
 
 export async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowRight, BookOpenText, Clock, Flame, GraduationCap, Library, MessageCircle, Plus } from "lucide-react";
+import { ArrowRight, BookOpenText, Clock, Flame, GraduationCap, Library, MessageCircle, Plus, Search } from "lucide-react";
 import { db } from "@/lib/db";
 import { dayKey, lastNDays } from "@/lib/stats";
 import { SCENARIOS } from "@/lib/scenarios";
@@ -146,6 +146,16 @@ export default function Home() {
           </Link>
         </div>
       </div>
+
+      <form action="/dictionary" className="card flex flex-wrap items-center gap-3 p-4">
+        <label htmlFor="quick-lookup" className="flex items-center gap-2 text-sm font-semibold">
+          <Search size={16} className="text-brand" /> Tra từ nhanh
+        </label>
+        <input id="quick-lookup" name="q" className="input min-w-0 flex-1" placeholder="compressor, hand over, máy nén…" maxLength={60} autoComplete="off" required />
+        <button type="submit" className="btn-primary">
+          Tra
+        </button>
+      </form>
 
       {dueCount > 0 && (
         <Link href="/vocab" className="card flex items-center justify-between p-5 hover:border-brand/60">

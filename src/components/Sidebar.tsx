@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import TreeCard from "@/components/TreeCard";
-import { BarChart3, BookOpenText, GraduationCap, Home, Library, Menu, MessageCircle, Settings, X } from "lucide-react";
+import { db } from "@/lib/db";
+import { nowMs } from "@/lib/review-reminder";
+import { BarChart3, BookOpenText, GraduationCap, Home, Library, Menu, MessageCircle, Search, Settings, X } from "lucide-react";
 
 const NAV = [
   { href: "/", label: "Trang chủ", icon: Home },
   { href: "/tutor", label: "E-Tutor", icon: GraduationCap },
   { href: "/library", label: "Thư viện bài học", icon: Library },
   { href: "/speaking", label: "Nói với AI", icon: MessageCircle },
+  { href: "/dictionary", label: "Tra từ", icon: Search },
   { href: "/vocab", label: "Từ vựng", icon: BookOpenText },
   { href: "/stats", label: "Thống kê", icon: BarChart3 },
   { href: "/settings", label: "Cài đặt", icon: Settings },
@@ -19,6 +23,8 @@ const NAV = [
 export default function Sidebar() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  // Re-counted whenever vocab changes (a review moves a card's due date forward).
+  const dueCount = useLiveQuery(() => db.vocab.where("due").belowOrEqual(nowMs()).count(), []) ?? 0;
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/library" && path.startsWith("/lesson")));
 
   return (
@@ -55,6 +61,11 @@ export default function Sidebar() {
             >
               <Icon size={18} />
               {label}
+              {href === "/vocab" && dueCount > 0 && (
+                <span className="ml-auto rounded-full bg-bad px-1.5 py-0.5 text-[10px] font-bold leading-none text-white" title={`${dueCount} từ cần ôn`}>
+                  {dueCount > 99 ? "99+" : dueCount}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

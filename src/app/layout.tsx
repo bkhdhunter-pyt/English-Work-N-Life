@@ -4,6 +4,7 @@ import "./globals.css";
 import Sidebar from "@/components/Sidebar";
 import XpToaster from "@/components/XpToaster";
 import AutoBackup from "@/components/AutoBackup";
+import ReviewNotifier from "@/components/ReviewNotifier";
 
 const ui = Be_Vietnam_Pro({
   variable: "--font-ui",
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="min-w-0 flex-1 overflow-x-hidden">{children}</main>
         <XpToaster />
         <AutoBackup />
+        <ReviewNotifier />
       </body>
     </html>
   );
